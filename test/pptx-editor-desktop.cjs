@@ -38,6 +38,38 @@ async function main(){
     await page.locator('#pptx-object-list').selectOption({index:3});await page.getByRole('button',{name:'Delete object',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#pptx-object-list')?.options.length===3,{},{timeout:90000});
     const picture=require('node:url').fileURLToPath(doc.slides[0]);await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},picture);
     await page.getByRole('button',{name:'Add picture',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#pptx-object-list')?.options.length===4,{},{timeout:90000});
+    const pictureButton=page.locator('.pptx-picture');
+    const frame=page.locator('.pptx-picture-frame');
+    const geometry=()=>page.locator('#pptx-inspector').evaluate(node=>
+      Object.fromEntries(['left','top','width','height'].map(key=>[key,Number(node.querySelector('#pptx-'+key).value)]))
+    );
+    const pictureStart=await geometry();
+    const originalBox=await pictureButton.boundingBox();
+    const startX=originalBox.x+originalBox.width/2,startY=originalBox.y+originalBox.height/2;
+    await page.mouse.move(startX,startY);await page.mouse.down();
+    await page.mouse.move(startX+31,startY+21,{steps:5});
+    assert.ok((await frame.boundingBox()).x>originalBox.x+25);
+    await page.keyboard.press('Escape');await page.mouse.up();
+    assert.deepEqual(await geometry(),pictureStart);
+    assert.equal(await page.locator('#pptx-editor').evaluate(n=>n.open),true);
+    await page.mouse.move(startX,startY);await page.mouse.down();
+    await page.mouse.move(startX+31,startY+21,{steps:5});await page.mouse.up();
+    await page.waitForFunction(left=>Number(document.querySelector('#pptx-left').value)>left+1,pictureStart.left,{timeout:90000});
+    const moved=await geometry();
+    assert.ok(moved.top>pictureStart.top);assert.equal(moved.width,pictureStart.width);
+    const grip=await frame.locator('[data-corner=nw]').boundingBox();
+    await page.mouse.move(grip.x+grip.width/2,grip.y+grip.height/2);await page.mouse.down();
+    await page.mouse.move(grip.x+grip.width/2+36,grip.y+grip.height/2+18,{steps:5});
+    await page.mouse.up();
+    await page.waitForFunction(width=>Number(document.querySelector('#pptx-width').value)<width-1,moved.width,{timeout:90000});
+    const resized=await geometry();
+    assert.ok(Math.abs(resized.width/resized.height-moved.width/moved.height)<.005);
+    assert.ok(Math.abs(resized.left+resized.width-moved.left-moved.width)<.2);
+    assert.ok(Math.abs(resized.top+resized.height-moved.top-moved.height)<.2);
+    await page.locator('#pptx-undo').click();
+    await page.waitForFunction(width=>Number(document.querySelector('#pptx-width').value)===width,moved.width);
+    await page.locator('#pptx-undo').click();
+    await page.waitForFunction(left=>Number(document.querySelector('#pptx-left').value)===left,pictureStart.left);
     await page.locator('#pptx-undo').click();await page.waitForFunction(()=>document.querySelector('#pptx-object-list')?.options.length===3);
     await page.getByRole('button',{name:'Duplicate slide',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('#pptx-slides button').length===2,{},{timeout:90000});
     await page.getByRole('button',{name:'Delete slide',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('#pptx-slides button').length===1,{},{timeout:90000});

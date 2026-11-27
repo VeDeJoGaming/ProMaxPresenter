@@ -1,11 +1,12 @@
 /* Native PowerPoint document editing. Slide previews and selection overlays share point coordinates. */
 (() => {
   let dialog,doc,model,index=0,selected=null,busy=false,dirty=false,history=[];
+  let gesture=null;
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
   const $=id=>dialog.querySelector('#pptx-'+id);
   const button=(text,fn,cls)=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;};
   function status(text){$('status').textContent=text;}
-  function canLeave(){if(busy)return false;if(dirty){status('Apply your changes or discard them before continuing.');return false;}return true;}
+  function canLeave(){if(busy||gesture)return false;if(dirty){status('Apply your changes or discard them before continuing.');return false;}return true;}
   function create(){
     dialog=el('dialog',null,'pptx-editor');dialog.id='pptx-editor';dialog.setAttribute('aria-labelledby','pptx-title');
     const header=el('header'),titles=el('div');titles.append(el('h2','Edit PowerPoint'));titles.firstChild.id='pptx-title';titles.append(el('p','Edit the library copy. Save a PPTX copy when you want to use it elsewhere.'));header.append(titles,button('Close',()=>{if(canLeave())dialog.close();}));
@@ -14,10 +15,17 @@
     tools.append(button('Add text',()=>mutate('addText')),button('Add picture',()=>mutate('addImage')),button('Add shape',()=>mutate('addShape')),button('New slide',()=>mutate('addSlide')),button('Duplicate slide',()=>mutate('duplicateSlide')),button('Delete slide',()=>mutate('deleteSlide')),undoButton,button('Save PPTX copy',exportFile,'primary'));
     const body=el('div',null,'pptx-body'),rail=el('nav',null,'pptx-rail');rail.id='pptx-slides';rail.setAttribute('aria-label','PowerPoint slides');
     const center=el('section',null,'pptx-center'),canvas=el('div',null,'pptx-canvas');canvas.id='pptx-canvas';center.append(canvas);
+    canvas.addEventListener('pointermove',movePicture);
+    canvas.addEventListener('pointerup',event=>finishPicture(event));
+    canvas.addEventListener('pointercancel',event=>finishPicture(event,true));
+    canvas.addEventListener('lostpointercapture',event=>finishPicture(event,true));
     const inspector=el('aside',null,'pptx-inspector');inspector.id='pptx-inspector';body.append(rail,center,inspector);
     const footer=el('p','Opening editable PowerPoint…','pptx-status');footer.id='pptx-status';footer.setAttribute('role','status');
     dialog.append(header,tools,body,footer);document.body.append(dialog);
-    dialog.addEventListener('cancel',event=>{if(!canLeave())event.preventDefault();});
+    dialog.addEventListener('cancel',event=>{
+      if(gesture){event.preventDefault();finishPicture(null,true);}
+      else if(!canLeave())event.preventDefault();
+    });
     dialog.addEventListener('keydown',event=>event.stopPropagation());
   }
   function lock(value){busy=value;dialog.setAttribute('aria-busy',String(value));dialog.querySelectorAll('button,input,textarea,select').forEach(n=>n.disabled=value);if(!value)$('undo').disabled=!history.length;}
@@ -43,16 +51,91 @@
     const objects=model.slides[index].objects;
     objects.forEach(shape=>{
       const b=button('',()=>choose(shape.id),'pptx-object');b.title=shape.name;b.setAttribute('aria-label','Select '+shape.name);b.setAttribute('aria-pressed',String(selected===shape.id));
-      Object.assign(b.style,{left:(100*shape.left/model.width)+'%',top:(100*shape.top/model.height)+'%',width:(100*shape.width/model.width)+'%',height:(100*shape.height/model.height)+'%'});canvas.append(b);
+      positionObject(b,shape);canvas.append(b);
+      if(shape.picture){
+        b.classList.add('pptx-picture');
+        b.onpointerdown=event=>startPicture(event,shape);
+      }
     });
+    const picture=objects.find(shape=>shape.id===selected&&shape.picture);
+    if(picture){
+      const frame=el('div',null,'pptx-picture-frame');frame.setAttribute('aria-hidden','true');
+      positionObject(frame,picture);
+      for(const [corner,x,y] of [['nw',-1,-1],['ne',1,-1],['sw',-1,1],['se',1,1]]){
+        const grip=el('span',null,'pptx-picture-grip');
+        grip.dataset.corner=corner;
+        grip.onpointerdown=event=>startPicture(event,picture,{x,y});
+        frame.append(grip);
+      }
+      canvas.append(frame);
+    }
     renderInspector();$('undo').disabled=!history.length;
   }
-  function choose(id){if(!canLeave())return;selected=id;render();}
+  function positionObject(node,{left,top,width,height}){
+    Object.assign(node.style,{
+      left:100*left/model.width+'%',top:100*top/model.height+'%',
+      width:100*width/model.width+'%',height:100*height/model.height+'%'
+    });
+  }
+  function choose(id){if(selected===id||!canLeave())return;selected=id;render();}
+  function startPicture(event,shape,corner){
+    if(!event.isPrimary||event.button!==0||!canLeave())return;
+    if(corner&&!(shape.width>0&&shape.height>0))return;
+    event.preventDefault();
+    // Capture on the canvas so selecting a picture can replace its overlay.
+    const canvas=$('canvas');
+    canvas.setPointerCapture(event.pointerId);
+    choose(shape.id);
+    gesture={
+      pointerId:event.pointerId,shape,corner,x:event.clientX,y:event.clientY,
+      frame:canvas.querySelector('.pptx-picture-frame'),values:null
+    };
+  }
+  function movePicture(event){
+    if(gesture?.pointerId!==event.pointerId)return;
+    const {shape,corner,x,y,frame}=gesture;
+    const dx=event.clientX-x,dy=event.clientY-y;
+    if(!gesture.values&&Math.hypot(dx,dy)<3)return;
+    const rect=$('canvas').getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    const slideX=dx*model.width/rect.width,slideY=dy*model.height/rect.height;
+    let values={left:shape.left+slideX,top:shape.top+slideY};
+    if(corner){
+      // Project onto the starting diagonal and hold the opposite corner still.
+      const vx=corner.x*shape.width,vy=corner.y*shape.height;
+      const scale=Math.max(Math.min(1,8/Math.min(shape.width,shape.height)),1+(slideX*vx+slideY*vy)/(vx*vx+vy*vy));
+      const width=shape.width*scale,height=shape.height*scale;
+      values={
+        width,height,left:shape.left+(corner.x<0?shape.width-width:0),
+        top:shape.top+(corner.y<0?shape.height-height:0)
+      };
+    }
+    gesture.values=values;
+    frame.classList.add('is-dragging');
+    positionObject(frame,{...shape,...values});
+  }
+  async function finishPicture(event,canceled=false){
+    if(!gesture||(event&&gesture.pointerId!==event.pointerId))return;
+    if(!canceled)movePicture(event);
+    const {pointerId,shape,frame,values}=gesture;
+    gesture=null;
+    const canvas=$('canvas');
+    if(canvas.hasPointerCapture(pointerId))canvas.releasePointerCapture(pointerId);
+    frame.classList.remove('is-dragging');
+    if(canceled||!values||Object.keys(values).every(key=>Math.abs(values[key]-shape[key])<.01)){
+      positionObject(frame,shape);
+      return;
+    }
+    await mutate('update',{shape:shape.id,values});
+    // Restore the original outline if saving failed and did not replace the frame.
+    if(frame.isConnected)positionObject(frame,shape);
+  }
   function renderInspector(){
     const panel=$('inspector');panel.replaceChildren();const objects=model.slides[index].objects,shape=objects.find(s=>s.id===selected);
     panel.append(el('h3','Objects'));const list=el('select');list.id='pptx-object-list';list.setAttribute('aria-label','Choose slide object');list.append(new Option('Choose an object',''));objects.forEach(s=>list.append(new Option(s.name,s.id)));list.value=selected??'';list.onchange=()=>{if(canLeave())choose(Number(list.value));else list.value=selected??'';};panel.append(list);
     if(!shape){panel.append(el('p','Select text, a picture or a shape to edit its properties. Grouped objects move as a group.'));return;}
     panel.append(el('h3',shape.name));
+    if(shape.picture)panel.append(el('p','Drag the picture to move it. Drag a corner to resize it. Changes save when you release.'));
     if(shape.text!==null){
       panel.append(field('Text','text',shape.text,'textarea'),field('Font','fontName',shape.fontName),field('Font size (pt)','fontSize',shape.fontSize>0?shape.fontSize:'','number'));
       const style=el('div',null,'pptx-fields');style.append(field('Text color','color',shape.color||'#ffffff','color'));const label=el('label','Bold'),bold=el('input');bold.type='checkbox';bold.id='pptx-bold';bold.checked=shape.bold;bold.onchange=()=>{dirty=true;};label.append(bold);style.append(label);panel.append(style);
@@ -76,6 +159,7 @@
       const updated={...doc,nativeSource:result.nativeSource,slides:result.slides};await ProMaxFeatures.saveDocument(updated);
       history.push(previous);doc=updated;model=result.model;dirty=false;
       if(action==='addSlide'||action==='duplicateSlide'){index++;selected=null;}if(action==='deleteObject'||action==='deleteSlide')selected=null;
+      if(action==='addImage')selected=model.slides[index].objects.at(-1)?.id??null;
       render();status('Saved to the library copy. The current live output stays unchanged until you show a slide.');
     }catch(error){status(error.message);}finally{lock(false);}
   }
@@ -83,6 +167,7 @@
   async function exportFile(){if(!model||!canLeave())return;lock(true);try{const result=await window.promaxDesktop.exportPowerPoint({source:doc.nativeSource,title:doc.title});if(result.error)throw Error(result.error);status(result.saved?'Editable PPTX copy saved.':'Save canceled.');}catch(error){status(error.message);}finally{lock(false);}}
   function handleKey(event){
     if(!dialog?.open)return false;event.stopImmediatePropagation();
+    if(gesture&&event.key==='Escape'){event.preventDefault();finishPicture(null,true);return true;}
     if(event.ctrlKey||event.metaKey){
       if(event.key.toLowerCase()==='s'){event.preventDefault();if(dirty&&!busy)apply();}
       if(event.key.toLowerCase()==='z'&&!event.target.matches('input,textarea')){event.preventDefault();undo();}

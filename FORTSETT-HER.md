@@ -1,3 +1,10 @@
+## Dra og skalere bilder i PowerPoint-editoren, 27. november 2026
+
+- Ta tak i et bilde på lysbildet for å flytte det, eller dra i ett av fire hjørnegrep for å skalere proporsjonalt. Rammen følger pekeren. Slipp lagrer redigeringen i bibliotekskopien og oppdaterer lysbildet. Escape avbryter bevegelsen og Undo gjenoppretter forrige redigering. Nye bilder markeres automatisk.
+- Alle 103 enhetstester består på kildegrunnlaget fra 98168ba2b56c1a0cb5ccd0b76602ca43166c946f med endringene. Nettlesertest med fysisk museinput fra Playwright og simulert PowerPoint-tjeneste bekreftet flytting, proporsjoner, fast motsatt hjørne, én lagring per slipp, Escape og Undo. Den ordinære native testen er utvidet med samme arbeidsflyt, men Windows avviste opprettelse av PowerPoint COM med 80070005 i denne økten.
+- Lokalt upakket bygg ble laget fra forrige verifiserte pakke med samme avhengigheter og oppdaterte runtimefiler. Alle 498 arkivoppføringer er bevart og runtimefilene er sammenlignet mot kilde. app.asar SHA256 407581916291190DDBA15619603828990DBA2F9A30E5C49262692DF8B46A2E5D. Bygget ligger under artifacts/drag-drop-build/artifacts/pptx-repacked/win-unpacked fra prosjektroten. Standardbygget kom ikke gjennom avhengighetsinnsamlingen fordi npm mangler i gjeldende miljø.
+- Installert app er ikke oppdatert. Tilgang til den vanlige installasjonens app.asar er avvist. I en Windows-økt med tilgang, hent work/pc-laptop, kjør native test/pptx-editor-desktop.cjs, bygg npm run dist, installer når presentasjon er av, og kjør samme test mot den installerte exe-filen. Arbeidskopien local-update har eldre lokale Git-metadata fordi .git er skrivebeskyttet. Hent den synkroniserte grenen før neste endring. Brukerprofilen og kjørende app ble ikke rørt.
+
 ## Gjenbruk av pågående videolasting — 18. november 2026
 
 - Samtidige forespørsler om samme videofil deler lesingen og nettadressen til videodataene. Ved lesefeil fjernes den pågående forespørselen, slik at et nytt forsøk kan laste filen.

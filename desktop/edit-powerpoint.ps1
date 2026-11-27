@@ -4,7 +4,9 @@ $app = $null; $deck = $null; $security = $null; $alerts = $null
 function ShapeData($shapes) {
     $items = @()
     foreach ($shape in $shapes) {
-        $item = [ordered]@{id=[int]$shape.Id; name=[string]$shape.Name; left=[double]$shape.Left; top=[double]$shape.Top; width=[double]$shape.Width; height=[double]$shape.Height; text=$null}
+        $type = $shape.Type
+        if ($type -eq 14) { $type = $shape.PlaceholderFormat.ContainedType }
+        $item = [ordered]@{id=[int]$shape.Id; name=[string]$shape.Name; left=[double]$shape.Left; top=[double]$shape.Top; width=[double]$shape.Width; height=[double]$shape.Height; text=$null; picture=($type -in 11,13)}
         if ($shape.HasTextFrame -eq -1) {
             $range = $shape.TextFrame.TextRange
             $item.text = [string]$range.Text
@@ -35,7 +37,17 @@ try {
                 foreach ($candidate in $slide.Shapes) { if ($candidate.Id -eq $requestData.shape) { $shape = $candidate; break } }
                 if (!$shape) { throw 'This object no longer exists. Reopen the editor.' }
                 $values = $requestData.values
-                foreach ($key in @('left','top','width','height')) { if ($null -ne $values.$key) { $shape.$key = [single]$values.$key } }
+                if ($null -ne $values.width -and $null -ne $values.height) {
+                    $aspectLock = $shape.LockAspectRatio
+                    try {
+                        $shape.LockAspectRatio = 0
+                        $shape.Width = [single]$values.width
+                        $shape.Height = [single]$values.height
+                    } finally { $shape.LockAspectRatio = $aspectLock }
+                    foreach ($key in @('left','top')) { if ($null -ne $values.$key) { $shape.$key = [single]$values.$key } }
+                } else {
+                    foreach ($key in @('left','top','width','height')) { if ($null -ne $values.$key) { $shape.$key = [single]$values.$key } }
+                }
                 if ($shape.HasTextFrame -eq -1) {
                     $range = $shape.TextFrame.TextRange
                     if ($null -ne $values.text -and $values.text -cne $range.Text) { $range.Text = [string]$values.text }
