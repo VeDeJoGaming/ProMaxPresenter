@@ -1,3 +1,8 @@
+## Sikrere kobling av sanglysbildene ved regenerering, 29. november 2026
+
+- Ved tvetydig treff på lik tekst overføres ikke bilder eller hurtigtaster til en vilkårlig ny sangdel. Eksakte treff og entydig omdøping beholder redigeringene.
+- Alle 105 enhetstester består. Installert app krever fortsatt skrivetilgang til installasjonen.
+
 ## Sangdeloverskrifter i tekstimport, 29. november 2026
 
 - Nummererte sangdeler og Pre Chorus/Post Chorus gjenkjennes ved generering av lysbilder, også uten kolon. Tekst med CR-linjeskift beholder linjeinndelingen. Eksisterende lysbilder endres ved ny generering.

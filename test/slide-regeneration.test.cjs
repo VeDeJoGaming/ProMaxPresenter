@@ -25,3 +25,8 @@ test('photos follow matched slides through regeneration without moving onto unre
   const next=reconcile(before,[slide('Two'),slide('One','Opening'),slide('New')],ids());
   assert.equal(next[0].image,undefined);assert.equal(next[1].image,before[0].image);assert.equal(next[2].image,undefined);
 });
+test('renaming a section and repeating its text does not assign the old photo to an arbitrary slide',()=>{
+  const before=[{...slide('Amen','Verse','q','old'),image:'data:image/webp;base64,synthetic'}];
+  const after=reconcile(before,[slide('Amen','Intro',''),slide('Amen','Chorus','c')],ids());
+  assert.deepEqual(after.map(s=>[s.id,s.key,s.image]),[['new-1','',undefined],['new-2','c',undefined]]);
+});

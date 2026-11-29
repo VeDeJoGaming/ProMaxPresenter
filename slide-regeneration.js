@@ -10,8 +10,13 @@
     }
     const consume=record=>{if(record){record.used=true;texts.get(record.slide.text).remaining--;}return record?.slide;};
     const matched=generated.map(slide=>{const bucket=exact.get(signature(slide));return bucket?consume(bucket.records[bucket.index++]):undefined;});
+    const unmatchedTexts=new Map();
+    generated.forEach((slide,index)=>{
+      if(!matched[index])unmatchedTexts.set(slide.text,(unmatchedTexts.get(slide.text)||0)+1);
+    });
     for(let index=0;index<generated.length;index++)if(!matched[index]){
-      const bucket=texts.get(generated[index].text);if(bucket?.remaining!==1)continue;
+      const text=generated[index].text,bucket=texts.get(text);
+      if(bucket?.remaining!==1||unmatchedTexts.get(text)!==1)continue;
       while(bucket.records[bucket.index]?.used)bucket.index++;
       matched[index]=consume(bucket.records[bucket.index]);
     }
