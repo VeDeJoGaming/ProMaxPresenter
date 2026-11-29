@@ -1,3 +1,8 @@
+## Sangdeloverskrifter i tekstimport, 29. november 2026
+
+- Nummererte sangdeler og Pre Chorus/Post Chorus gjenkjennes ved generering av lysbilder, også uten kolon. Tekst med CR-linjeskift beholder linjeinndelingen. Eksisterende lysbilder endres ved ny generering.
+- Alle 104 enhetstester består. Den installerte appen krever fortsatt en Windows-økt med skrivetilgang til installasjonen.
+
 ## Validering av PowerPoint-felter, 29. november 2026
 
 - Tomme eller ugyldige tallfelt stopper lagringen og får fokus. Gyldige desimalendringer lagres også ved små endringer. Felter som står urørt beholder den opprinnelige verdien i PowerPoint.

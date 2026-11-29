@@ -30,3 +30,10 @@ test('Empty input and invalid line counts finish safely',()=>{
   assert.deepEqual(parse('Vers 1:\n\nRefreng:\n',4),[]);
   assert.equal(parse('A\nB\nC\nD\nE',0).length,2);
 });
+
+test('Bare numbered and pre-chorus headings stay off slides with CR-only line breaks',()=>{
+  const slides=parse('Verse 1\rOne\rPre Chorus\rTwo\rPOST-CHORUS 2:\rThree\rSolo',4);
+  assert.deepEqual(slides.map(s=>s.section),['Verse 1','Pre Chorus','POST-CHORUS 2']);
+  assert.deepEqual(slides.map(s=>s.text),['One','Two','Three\nSolo']);
+  assert.deepEqual(slides.map(s=>s.key),['v','c','c']);
+});
