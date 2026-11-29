@@ -1,3 +1,9 @@
+## Lokalt Windows-bygg av 7653687, 29. november 2026
+
+- Pakket om den installerte basen med de fem endrede runtimefilene. Alle 498 arkivoppføringer, øvrige filbytes og utpakkingsflagg er kontrollert. Bygget ligger i artifacts/review-7653687/win-unpacked. Apparkivets SHA256 er 87394F1CD6E45EBC8F96903B5B95BA200F99552FE3531DAE6CBDA40790B8D54E.
+- Alle 105 enhetstester består. Både det oppdaterte bygget og den installerte basen avsluttet smoke-test med 0x80000003 i denne økten. NSIS stoppet ved oppstart av makensis.exe. Installert app er fortsatt på forrige bygg.
+- I en Windows-økt med tilgang til installasjonen og PowerPoint COM, kjør smoke-test med en isolert profil og test/pptx-editor-desktop.cjs mot bygget. Bygg deretter installasjonsfila med npm run dist, oppdater når presentasjon er av og verifiser den installerte appen.
+
 ## Sikrere kobling av sanglysbildene ved regenerering, 29. november 2026
 
 - Ved tvetydig treff på lik tekst overføres ikke bilder eller hurtigtaster til en vilkårlig ny sangdel. Eksakte treff og entydig omdøping beholder redigeringene.
