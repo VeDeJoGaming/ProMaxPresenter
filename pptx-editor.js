@@ -41,7 +41,9 @@
     try{model=(await request('inspect')).model;render();status('Choose an object on the slide or in the object list.');}catch(error){status(error.message);}finally{lock(false);}
   }
   function field(label,id,value,type='text'){
-    const wrap=el('label',label),input=el(type==='textarea'?'textarea':'input');input.id='pptx-'+id;if(type!=='textarea')input.type=type;input.value=value??'';input.oninput=()=>{dirty=true;status('Unsaved changes — Apply changes to save to the library copy.');};wrap.append(input);return wrap;
+    const wrap=el('label',label),input=el(type==='textarea'?'textarea':'input');input.id='pptx-'+id;if(type!=='textarea')input.type=type;input.value=value??'';
+    if(type==='number')input.step='any';
+    input.oninput=()=>{dirty=true;status('Unsaved changes - Apply changes to save to the library copy.');};wrap.append(input);return wrap;
   }
   function render(){
     if(!model)return;index=Math.min(index,model.slides.length-1);dirty=false;
@@ -139,16 +141,29 @@
     if(shape.text!==null){
       panel.append(field('Text','text',shape.text,'textarea'),field('Font','fontName',shape.fontName),field('Font size (pt)','fontSize',shape.fontSize>0?shape.fontSize:'','number'));
       const style=el('div',null,'pptx-fields');style.append(field('Text color','color',shape.color||'#ffffff','color'));const label=el('label','Bold'),bold=el('input');bold.type='checkbox';bold.id='pptx-bold';bold.checked=shape.bold;bold.onchange=()=>{dirty=true;};label.append(bold);style.append(label);panel.append(style);
-      // Only send changed controls, preserving mixed formatting in untouched text.
-      panel.querySelectorAll('input,textarea').forEach(n=>{n.dataset.initial=n.type==='checkbox'?String(n.checked):n.value;});
     }
     const geometry=el('div',null,'pptx-fields');for(const [key,label] of [['left','X (pt)'],['top','Y (pt)'],['width','Width (pt)'],['height','Height (pt)']])geometry.append(field(label,key,Number(shape[key].toFixed(1)),'number'));panel.append(geometry);
+    // Compare with the displayed values so untouched geometry and formatting are preserved.
+    panel.querySelectorAll('input,textarea').forEach(n=>{n.dataset.initial=n.type==='checkbox'?String(n.checked):n.value;});
     panel.append(button('Apply changes',apply,'primary'),button('Discard changes',()=>{dirty=false;render();status('Changes discarded.');}),button('Delete object',()=>mutate('deleteObject',{shape:selected})));
   }
   async function apply(){
-    const shape=model.slides[index].objects.find(s=>s.id===selected);if(!shape)return;const values={};
-    for(const key of ['left','top','width','height']){const value=Number($(key).value);if(Math.abs(value-shape[key])>.11)values[key]=value;}
-    if(shape.text!==null)for(const key of ['text','fontName','fontSize','bold','color']){const n=$(key),value=n.type==='checkbox'?n.checked:n.value;if(String(value)!==n.dataset.initial)values[key]=key==='fontSize'?Number(value):value;}
+    const shape=model.slides[index].objects.find(s=>s.id===selected);if(!shape||busy||gesture)return;const values={};
+    for(const input of $('inspector').querySelectorAll('input,textarea')){
+      const key=input.id.slice('pptx-'.length);
+      const value=input.type==='checkbox'?input.checked:input.value;
+      if(input.type==='number'&&input.validity.badInput){
+        status('Enter a valid number for '+input.labels[0].textContent+'.');input.focus();return;
+      }
+      if(String(value)===input.dataset.initial)continue;
+      if(input.type!=='number'){values[key]=value;continue;}
+      const number=input.valueAsNumber;
+      const position=key==='left'||key==='top';
+      if(!Number.isFinite(number)||Math.abs(number)>10000||(!position&&number<=0)){
+        status('Enter a valid number for '+input.labels[0].textContent+'.');input.focus();return;
+      }
+      values[key]=number;
+    }
     if(!Object.keys(values).length){dirty=false;status('No changes to save.');return;}
     await mutate('update',{shape:selected,values},true);
   }

@@ -1,3 +1,9 @@
+## Validering av PowerPoint-felter, 29. november 2026
+
+- Tomme eller ugyldige tallfelt stopper lagringen og får fokus. Gyldige desimalendringer lagres også ved små endringer. Felter som står urørt beholder den opprinnelige verdien i PowerPoint.
+- Alle 103 enhetstester består. Nettlesertesten `test/pptx-editor-browser.cjs` består med simulert PowerPoint-tjeneste og sjekker tomt felt, små desimalendringer, ugyldig bredde og eksplisitt null.
+- Windows-pakken ble bygget om med de oppdaterte runtimefilene og kontrollert mot kilden. Installerte ProMax Presenter ligger utenfor øktens skriveområde. PowerPoint COM returnerte 80070005 da den native testen skulle opprette testfilen. Kjør den native PowerPoint-testen i en Windows-økt med Office-tilgang, bygg med `npm run dist`, installer når presentasjon er av, og verifiser mot installert exe.
+
 ## Dra og skalere bilder i PowerPoint-editoren, 27. november 2026
 
 - Ta tak i et bilde på lysbildet for å flytte det, eller dra i ett av fire hjørnegrep for å skalere proporsjonalt. Rammen følger pekeren. Slipp lagrer redigeringen i bibliotekskopien og oppdaterer lysbildet. Escape avbryter bevegelsen og Undo gjenoppretter forrige redigering. Nye bilder markeres automatisk.
