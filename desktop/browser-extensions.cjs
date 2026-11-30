@@ -2,6 +2,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('n
 const {BrowserWindow,session,webContents}=require('electron');
 const {ElectronChromeExtensions}=require('electron-chrome-extensions');
 const {prepareCompatibility,adaptUBlock,restoreUBlockScripting}=require('./extension-compat.cjs');
+const {unpackUBlock}=require('./unpack-ublock.cjs');
 async function createBrowserExtensions({userData,getControl,isPresenting}){
   const root=path.join(userData,'browser-extensions'),config=path.join(root,'installed.json');
   const isolated=session.fromPartition('persist:promax-youtube-browser');
@@ -77,11 +78,11 @@ async function createBrowserExtensions({userData,getControl,isPresenting}){
     if(!asset||!asset.browser_download_url.startsWith('https://github.com/gorhill/uBlock/releases/download/')||asset.size>30000000||!/^sha256:[a-f0-9]{64}$/.test(asset.digest||''))throw Error('The official uBlock Origin download could not be verified.');
     const download=await fetch(asset.browser_download_url,{signal:AbortSignal.timeout(60000)});if(!download.ok)throw Error('uBlock Origin download failed.');
     const bytes=Buffer.from(await download.arrayBuffer());if(bytes.length!==asset.size||'sha256:'+crypto.createHash('sha256').update(bytes).digest('hex')!==asset.digest)throw Error('uBlock Origin download checksum did not match.');
-    const staging=await fs.mkdtemp(path.join(root,'download-')),zip=path.join(staging,'ublock.zip');
+    const staging=await fs.mkdtemp(path.join(root,'download-'));
+    const extension=path.join(staging,'uBlock0.chromium');
     try{
-      await fs.writeFile(zip,bytes);
-      await require('extract-zip')(zip,{dir:path.join(staging,'unpacked')});
-      return await installFolder(path.join(staging,'unpacked','uBlock0.chromium'));
+      await unpackUBlock(bytes,extension);
+      return await installFolder(extension);
     }finally{
       await fs.rm(staging,{recursive:true,force:true}).catch(error=>console.warn('Could not remove uBlock staging files:',error.message));
     }

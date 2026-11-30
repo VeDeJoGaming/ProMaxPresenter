@@ -1,3 +1,9 @@
+## Sikker utpakking av uBlock-arkivet, 30. november 2026
+
+- ProMax 1.5.1 bruker nå en avgrenset ZIP-leser for den offisielle uBlock-pakken. Installatøren godtar vanlige filer og mapper under den forventede arkivmappen og avbryter ved avvik. Nedlastingen verifiseres fortsatt mot leverandørens SHA-256.
+- Npm rapporterte ingen kjente sårbarheter i produksjonsavhengighetene etter byttet. Alle 106 enhetstester bestod. Den ferdigpakkede appen installerte offisiell uBlock Origin 1.77.4 og blokkerte en kontrollert nettverksforespørsel. En eldre ProMax fant og lastet ned den oppdaterte 1.5.1-installasjonen fra en lokal oppdateringsserver med matchende hash.
+- Bygget er installert på VGAMING. 689 profilfiler samsvarte med sikkerhetskopien i `C:/ProMaxPresenter-Backups/before-zip-hardening-20261130-221835`. Utgivelsen er fortsatt upublisert.
+
 ## ProMax Presenter 1.5.1 klargjort på VGAMING, 30. november 2026
 
 - Versjon 1.5.1, utgivelsesnotater og Windows-installasjon bygger på utviklingsgrenen. 106 enhetstester og 30 pakkede funksjonstester bestod, sammen med separat test av full sikkerhetskopi og gjenoppretting.

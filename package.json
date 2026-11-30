@@ -27,7 +27,7 @@
     "electron-chrome-extensions": "4.10.0",
     "electron-updater": "6.8.9",
     "esbuild": "0.25.12",
-    "extract-zip": "2.0.1"
+    "yauzl": "3.4.0"
   },
   "devDependencies": {
     "@electron/asar": "3.4.1",
