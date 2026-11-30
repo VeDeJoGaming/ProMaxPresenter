@@ -1,3 +1,9 @@
+## ProMax Presenter 1.5.1 klargjort på VGAMING, 30. november 2026
+
+- Versjon 1.5.1, utgivelsesnotater og Windows-installasjon bygger på utviklingsgrenen. 106 enhetstester og 30 pakkede funksjonstester bestod, sammen med separat test av full sikkerhetskopi og gjenoppretting.
+- En isolert ProMax 1.5.0 fant 1.5.1 i det faktiske oppdateringspanelet og lastet ned installasjonsfila byte for byte fra en lokal oppdateringsserver. Kontrollsummer og `latest.yml` er verifisert.
+- Versjon 1.5.1 er installert på VGAMING med produksjonens oppdateringsadresse. Den installerte appen bestod ekte PowerPoint-redigering og YouTube med uBlock Origin. Alle 689 profilfiler samsvarte med `C:/ProMaxPresenter-Backups/before-local-1.5.1-20261130-220856`. GitHub-utgivelsen er upublisert.
+
 ## uBlock med en allerede åpen nettleserøkt, 30. november 2026
 
 - Rettet en oppstartsfeil i uBlock Origin 1.77.4 når nettleserøkten allerede hadde en åpen fane. ProMax gjenoppretter kodeplassholderen uBlock forventer etter bundling. Kontrollen oppdaterer også tidligere genererte lokale kopier og bevarer filtrene.

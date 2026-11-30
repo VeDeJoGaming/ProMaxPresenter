@@ -1,3 +1,14 @@
+# ProMax Presenter 1.5.1
+
+- I PowerPoint-editoren kan du dra bilder direkte og bruke hjørnene til å endre størrelse. Editorens forhåndsvisning gjenbruker bilder for lysbilder du ikke har endret.
+- Du kan prøve på nytt i editoren hvis en presentasjon ikke lastes første gang. Nye objekter markeres automatisk.
+- uBlock Origin starter også når YouTube-nettleserøkten allerede har en åpen fane. Installasjonen avviser duplikater og rydder nedlastingen etterpå.
+- Seksjonsoverskrifter som PRE-CHORUS blir på sangens redigeringsside. Regenerering beholder bilder og hurtigtaster når et lysbilde kan identifiseres entydig.
+
+PowerPoint er fortsatt nødvendig for lokal import og redigering av PPTX. Oppdateringen beholder biblioteket og innstillingene på PC-en.
+
+---
+
 ProMax Presenter 1.5.0 gir poengtavle, bilder per lysbilde og tryggere betjening av møter og presentasjoner.
 
 - Ny poengtelling for 2–64 lag, med navn, pluss/minus, delte plasseringer, angre/gjenta og egen live-poengtavle. Poengene lagres mellom omstarter.
