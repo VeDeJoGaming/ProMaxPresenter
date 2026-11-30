@@ -21,6 +21,8 @@
     canvas.addEventListener('lostpointercapture',event=>finishPicture(event,true));
     const inspector=el('aside',null,'pptx-inspector');inspector.id='pptx-inspector';body.append(rail,center,inspector);
     const footer=el('p','Opening editable PowerPoint…','pptx-status');footer.id='pptx-status';footer.setAttribute('role','status');
+    const retry=button('Retry loading',inspect);retry.id='pptx-retry';retry.hidden=true;
+    header.lastChild.before(retry);
     dialog.append(header,tools,body,footer);document.body.append(dialog);
     dialog.addEventListener('cancel',event=>{
       if(gesture){event.preventDefault();finishPicture(null,true);}
@@ -28,7 +30,7 @@
     });
     dialog.addEventListener('keydown',event=>event.stopPropagation());
   }
-  function lock(value){busy=value;dialog.setAttribute('aria-busy',String(value));dialog.querySelectorAll('button,input,textarea,select').forEach(n=>n.disabled=value);if(!value)$('undo').disabled=!history.length;}
+  function lock(value){busy=value;dialog.setAttribute('aria-busy',String(value));dialog.querySelectorAll('button,input,textarea,select').forEach(n=>n.disabled=value);dialog.querySelectorAll('.pptx-tools button').forEach(n=>n.disabled=value||!model);$('undo').disabled=value||!history.length;}
   async function request(action,extra={}){
     const result=await window.promaxDesktop.editPowerPoint({source:doc.nativeSource,action,slide:index+1,...extra});if(result.error)throw Error(result.error);return result;
   }
@@ -36,9 +38,19 @@
     if(!dialog)create();if(dialog.open)return;
     doc=value;model=null;index=0;selected=null;dirty=false;history=[];dialog.showModal();$('title').textContent='Edit PowerPoint · '+doc.title;
     $('slides').replaceChildren();$('canvas').replaceChildren();$('inspector').replaceChildren();
+    $('retry').hidden=true;lock(false);
     if(!doc.nativeSource){status('This older import contains slide images only. Import the original PowerPoint again to enable editing.');return;}
-    lock(true);status('Opening editable PowerPoint…');
-    try{model=(await request('inspect')).model;render();status('Choose an object on the slide or in the object list.');}catch(error){status(error.message);}finally{lock(false);}
+    await inspect();
+  }
+  async function inspect(){
+    if(busy||!doc?.nativeSource)return;
+    $('retry').hidden=true;
+    lock(true);status('Opening editable PowerPoint.');
+    try{
+      const result=await request('inspect');
+      if(!result.model?.slides?.length)throw Error('No editable slides were returned.');
+      model=result.model;render();status('Choose an object on the slide or in the object list.');
+    }catch(error){model=null;status(error.message);$('retry').hidden=false;}finally{lock(false);}
   }
   function field(label,id,value,type='text'){
     const wrap=el('label',label),input=el(type==='textarea'?'textarea':'input');input.id='pptx-'+id;if(type!=='textarea')input.type=type;input.value=value??'';

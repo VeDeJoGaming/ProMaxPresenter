@@ -1,3 +1,8 @@
+## Nytt forsøk ved feil i PowerPoint-editoren, 30. november 2026
+
+- En mislykket åpning viser feilen og knappen Retry loading. Verktøyene er deaktivert frem til en redigerbar presentasjon er lastet.
+- Alle 105 enhetstester og nettlesertesten med simulert PowerPoint-feil og nytt forsøk består. Oppdatert editor er kontrollert i den lokale Windows-pakken. Kjør den native PowerPoint-testen og installer fra en Windows-økt med Office- og installasjonstilgang. Den installerte appen er fortsatt på forrige bygg.
+
 ## Lokalt Windows-bygg av 7653687, 29. november 2026
 
 - Pakket om den installerte basen med de fem endrede runtimefilene. Alle 498 arkivoppføringer, øvrige filbytes og utpakkingsflagg er kontrollert. Bygget ligger i artifacts/review-7653687/win-unpacked. Apparkivets SHA256 er 87394F1CD6E45EBC8F96903B5B95BA200F99552FE3531DAE6CBDA40790B8D54E.
