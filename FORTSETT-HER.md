@@ -1,3 +1,8 @@
+## Pakkekontroll på VGAMING, 30. november 2026
+
+- Windows-bygg avbrytes før installasjonsfila lages hvis en av appens deklarerte produksjonsavhengigheter mangler i app.asar. Feilmeldingen navngir de manglende pakkene og viser hvordan du bygger fra en ren npm-installasjon.
+- Kontrollen avviste det tidligere ufullstendige pnpm-bygget og godtok det fungerende bygget. Et rent `npm ci` etterfulgt av `npm run dist` laget en ny installasjonsfil lokalt. Alle 106 enhetstester og den native utvidelsestesten i den ferdigpakkede appen bestod. Endringen gjelder byggeprosessen.
+
 ## VGAMING: PowerPoint og uBlock verifisert lokalt, 30. november 2026
 
 - Overførte tre rettelser fra den lokale kildekopien til utviklingsgrenen. Ved objektendringer gjenbruker PowerPoint forhåndsvisninger for urørte lysbilder. Ved endring av lysbilderekkefølgen rendres bildene på nytt. Nye tekstbokser, bilder og figurer markeres automatisk. uBlock avviser dobbeltinstallasjon før nedlasting og rydder midlertidige filer etter installasjonsforsøk.
