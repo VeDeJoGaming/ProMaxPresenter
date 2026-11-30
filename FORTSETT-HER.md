@@ -1,3 +1,9 @@
+## uBlock med en allerede åpen nettleserøkt, 30. november 2026
+
+- Rettet en oppstartsfeil i uBlock Origin 1.77.4 når nettleserøkten allerede hadde en åpen fane. ProMax gjenoppretter kodeplassholderen uBlock forventer etter bundling. Kontrollen oppdaterer også tidligere genererte lokale kopier og bevarer filtrene.
+- Alle 106 enhetstester bestod. Den tidligere feilen ble gjenskapt i forrige bygg. Rettelsen bestod i kildekoden og den pakkede appen. I den oppdaterte installerte appen spilte YouTube av, og offisiell uBlock blokkerte en kontrollert forespørsel som ble lastet da utvidelsen ble slått av.
+- Installert app.asar matcher testpakken med SHA256 `1B2EFDAFA3726288A253DBEB6333554C7C91CD6CCFF59690D474DD14FFA5D5FE`. Alle 689 profilfiler samsvarte med sikkerhetskopien i `C:/ProMaxPresenter-Backups/before-ublock-adapter-20261130-181851`. Testene brukte egne profiler. Ingen GitHub-utgivelse.
+
 ## Pakkekontroll på VGAMING, 30. november 2026
 
 - Windows-bygg avbrytes før installasjonsfila lages hvis en av appens deklarerte produksjonsavhengigheter mangler i app.asar. Feilmeldingen navngir de manglende pakkene og viser hvordan du bygger fra en ren npm-installasjon.

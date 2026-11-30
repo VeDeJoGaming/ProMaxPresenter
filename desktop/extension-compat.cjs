@@ -4,6 +4,7 @@
  * The official extension files are copied locally; originals are never edited.
  */
 const fs=require('node:fs/promises'),path=require('node:path');
+const { randomUUID } = require('node:crypto');
 function moduleBridge(main,patchRequests){
   if(globalThis.chrome?.browserAction||globalThis.chrome?.action){patchRequests();return;}
   const channel='promax-extension-api',pending=new Map(),listeners=new Map();let next=0;
@@ -137,4 +138,24 @@ async function adaptUBlock(folder,module){
     await fs.writeFile(page.file,html);
   }
 }
-module.exports={prepareCompatibility,adaptUBlock};
+async function restoreUBlockScripting(folder) {
+  // uBlock substitutes this stub in Function.prototype.toString() output.
+  // esbuild reformats the function, so restore the spelling uBlock matches.
+  const placeholder = /(?:\/\* @__PURE__ \*\/\s*)?\(function isolatedCode\(\)\s*\{\s*\}\)\(\);/g;
+  for (const file of await fs.readdir(folder, { withFileTypes: true })) {
+    if (!file.isFile() || !/^promax-page-\d+\.js$/.test(file.name)) continue;
+    const destination = path.join(folder, file.name);
+    const source = await fs.readFile(destination, 'utf8');
+    const restored = source.replace(placeholder, '(function isolatedCode(){})();');
+    if (restored === source) continue;
+
+    const temporary = destination + '-' + randomUUID() + '.tmp';
+    try {
+      await fs.writeFile(temporary, restored, { flag: 'wx' });
+      await fs.rename(temporary, destination);
+    } finally {
+      await fs.rm(temporary, { force: true });
+    }
+  }
+}
+module.exports={prepareCompatibility,adaptUBlock,restoreUBlockScripting};

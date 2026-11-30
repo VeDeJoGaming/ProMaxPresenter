@@ -1,7 +1,7 @@
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const {BrowserWindow,session,webContents}=require('electron');
 const {ElectronChromeExtensions}=require('electron-chrome-extensions');
-const {prepareCompatibility,adaptUBlock}=require('./extension-compat.cjs');
+const {prepareCompatibility,adaptUBlock,restoreUBlockScripting}=require('./extension-compat.cjs');
 async function createBrowserExtensions({userData,getControl,isPresenting}){
   const root=path.join(userData,'browser-extensions'),config=path.join(root,'installed.json');
   const isolated=session.fromPartition('persist:promax-youtube-browser');
@@ -26,7 +26,9 @@ async function createBrowserExtensions({userData,getControl,isPresenting}){
   const directory=record=>path.join(root,record.key);
   const save=async()=>{await fs.writeFile(config+'.tmp',JSON.stringify(records.map(({key,name,version,enabled})=>({key,name,version,enabled})),null,2));await fs.rename(config+'.tmp',config);};
   async function load(record){try{
-    const extension=await isolated.extensions.loadExtension(directory(record));record.extensionId=extension.id;
+    const folder=directory(record);
+    if(record.name==='uBlock Origin')await restoreUBlockScripting(folder);
+    const extension=await isolated.extensions.loadExtension(folder);record.extensionId=extension.id;
     if(extension.manifest.background&&!extension.manifest.background.service_worker){
       const deadline=Date.now()+5000;
       while(Date.now()<deadline){
