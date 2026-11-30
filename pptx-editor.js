@@ -186,7 +186,7 @@
       const updated={...doc,nativeSource:result.nativeSource,slides:result.slides};await ProMaxFeatures.saveDocument(updated);
       history.push(previous);doc=updated;model=result.model;dirty=false;
       if(action==='addSlide'||action==='duplicateSlide'){index++;selected=null;}if(action==='deleteObject'||action==='deleteSlide')selected=null;
-      if(action==='addImage')selected=model.slides[index].objects.at(-1)?.id??null;
+      if(['addText','addImage','addShape'].includes(action))selected=model.slides[index].objects.at(-1)?.id??null;
       render();status('Saved to the library copy. The current live output stays unchanged until you show a slide.');
     }catch(error){status(error.message);}finally{lock(false);}
   }

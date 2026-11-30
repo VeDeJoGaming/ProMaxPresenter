@@ -68,15 +68,21 @@ async function createBrowserExtensions({userData,getControl,isPresenting}){
     }catch(error){if(record.extensionId)isolated.extensions.removeExtension(record.extensionId);records=records.filter(r=>r!==record);/* Keep failed local files for diagnosis; never touch the source folder. */throw error;}
   }
   async function downloadUBlock(){
+    if(records.some(record=>record.name==='uBlock Origin'))throw Error('uBlock Origin is already installed. Use Settings to enable it or remove it before reinstalling.');
     const response=await fetch('https://api.github.com/repos/gorhill/uBlock/releases/latest',{signal:AbortSignal.timeout(30000)});
     if(!response.ok)throw Error('Could not find the official uBlock Origin download.');
     const release=await response.json(),asset=release.assets?.find(a=>a.name.endsWith('.chromium.zip'));
     if(!asset||!asset.browser_download_url.startsWith('https://github.com/gorhill/uBlock/releases/download/')||asset.size>30000000||!/^sha256:[a-f0-9]{64}$/.test(asset.digest||''))throw Error('The official uBlock Origin download could not be verified.');
     const download=await fetch(asset.browser_download_url,{signal:AbortSignal.timeout(60000)});if(!download.ok)throw Error('uBlock Origin download failed.');
     const bytes=Buffer.from(await download.arrayBuffer());if(bytes.length!==asset.size||'sha256:'+crypto.createHash('sha256').update(bytes).digest('hex')!==asset.digest)throw Error('uBlock Origin download checksum did not match.');
-    const staging=await fs.mkdtemp(path.join(root,'download-')),zip=path.join(staging,'ublock.zip');await fs.writeFile(zip,bytes);
-    await require('extract-zip')(zip,{dir:path.join(staging,'unpacked')});
-    return installFolder(path.join(staging,'unpacked','uBlock0.chromium'));
+    const staging=await fs.mkdtemp(path.join(root,'download-')),zip=path.join(staging,'ublock.zip');
+    try{
+      await fs.writeFile(zip,bytes);
+      await require('extract-zip')(zip,{dir:path.join(staging,'unpacked')});
+      return await installFolder(path.join(staging,'unpacked','uBlock0.chromium'));
+    }finally{
+      await fs.rm(staging,{recursive:true,force:true}).catch(error=>console.warn('Could not remove uBlock staging files:',error.message));
+    }
   }
   async function command(action,input){
     if(action==='list')return state();

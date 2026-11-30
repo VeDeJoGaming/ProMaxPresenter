@@ -1,3 +1,10 @@
+## VGAMING: PowerPoint og uBlock verifisert lokalt, 30. november 2026
+
+- Overførte tre rettelser fra den lokale kildekopien til utviklingsgrenen. Ved objektendringer gjenbruker PowerPoint forhåndsvisninger for urørte lysbilder. Ved endring av lysbilderekkefølgen rendres bildene på nytt. Nye tekstbokser, bilder og figurer markeres automatisk. uBlock avviser dobbeltinstallasjon før nedlasting og rydder midlertidige filer etter installasjonsforsøk.
+- Alle 105 enhetstester, nettlesertesten i Edge og den native PowerPoint-testen bestod. En måling med 16 lysbilder i PowerPoint gikk fra 1,74 til 1,53 sekunder. Testen bekreftet gjenbruk, ny rendering ved manglende bilde eller endret rekkefølge og bevart originalpresentasjon.
+- Den pakkede appen bestod lokal filtrering, deaktivering, ny aktivering og omstart med en syntetisk utvidelse. Offisiell uBlock Origin 1.77.4 ble installert fra appen og en offentlig YouTube-video spilte av både i den pakkede og den oppdaterte installerte appen med egne testprofiler. Reklamevisning på YouTube varierer og ble ikke målt.
+- Bygde NSIS-installasjonsfil med `npm ci` i en egen mappe. Installert app.asar matcher det testede bygget: `FEF919860B5A69FDFDD1F9DE8592612F772DFC797EB21F1F3EE61544FE2C2A97`. Kontrollert 689 profilfiler mot sikkerhetskopien i `C:/ProMaxPresenter-Backups/before-vgaming-qa-20261130-165046`. Hele PowerPoint-testen og YouTube-avspilling bestod fra den installerte appen. Synkroniseringen gjelder `work/pc-laptop`, uten utgivelse.
+
 ## Nytt forsøk ved feil i PowerPoint-editoren, 30. november 2026
 
 - En mislykket åpning viser feilen og knappen Retry loading. Verktøyene er deaktivert frem til en redigerbar presentasjon er lastet.

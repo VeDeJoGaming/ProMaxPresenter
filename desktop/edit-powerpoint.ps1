@@ -26,6 +26,7 @@ try {
     $security = $app.AutomationSecurity; $alerts = $app.DisplayAlerts
     $app.AutomationSecurity = 3; $app.DisplayAlerts = 1
     $editing = $requestData.action -ne 'inspect'
+    $previousDirectory = Split-Path -LiteralPath $Source
     if ($editing) { Copy-Item -LiteralPath $Source -Destination (Join-Path $Destination 'source.pptx'); $Source = Join-Path $Destination 'source.pptx' }
     $deck = $app.Presentations.Open($Source, $(if ($editing) {0} else {-1}), 0, 0)
     $app.AutomationSecurity = $security
@@ -80,8 +81,18 @@ try {
     }
     $slides = @()
     $width = [double]$deck.PageSetup.SlideWidth; $height = [double]$deck.PageSetup.SlideHeight
+    $reusePreviews = $requestData.action -in 'update', 'addText', 'addShape', 'addImage', 'deleteObject'
     foreach ($slide in $deck.Slides) {
-        if ($editing) { $slide.Export((Join-Path $Destination ('slide-{0:D4}.png' -f $slide.SlideIndex)), 'PNG', 1920, [int][Math]::Round(1920*$height/$width)) }
+        if ($editing) {
+            $previewName = 'slide-{0:D4}.png' -f $slide.SlideIndex
+            $preview = Join-Path $Destination $previewName
+            $previousPreview = Join-Path $previousDirectory $previewName
+            if ($reusePreviews -and $slide.SlideIndex -ne $requestData.slide -and (Test-Path -LiteralPath $previousPreview -PathType Leaf)) {
+                [IO.File]::Copy($previousPreview, $preview)
+            } else {
+                $slide.Export($preview, 'PNG', 1920, [int][Math]::Round(1920*$height/$width))
+            }
+        }
         $slides += [pscustomobject]@{index=[int]$slide.SlideIndex; objects=@(ShapeData $slide.Shapes)}
     }
     $result = @{width=$width; height=$height; slides=@($slides)} | ConvertTo-Json -Depth 12 -Compress
