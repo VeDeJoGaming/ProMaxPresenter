@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const packageInfo = require('../package.json');
 
 function releaseSettings(env = process.env, local = {}) {
@@ -29,8 +30,32 @@ async function buildInstaller() {
       publish: [{ provider: 'github', owner, repo, releaseType: 'draft' }]
     }
   });
-  for(const name of [`ProMax-Presenter-Setup-${version}.exe`,`ProMax-Presenter-Setup-${version}.exe.blockmap`,'latest.yml']){
-    if(!fs.existsSync(path.join(__dirname,'..','dist',name)))throw Error('Release build did not produce '+name);
+  await verifyReleaseFiles(path.join(__dirname, '..', 'dist'), version);
+}
+
+async function verifyReleaseFiles(directory, version) {
+  const installer = `ProMax-Presenter-Setup-${version}.exe`;
+  for (const name of [installer, installer + '.blockmap', 'latest.yml']) {
+    const info = await fs.promises.stat(path.join(directory, name)).catch(error => {
+      if (error.code === 'ENOENT') throw Error('Release build did not produce ' + name);
+      throw error;
+    });
+    if (!info.isFile() || !info.size) throw Error('Release file is empty or invalid: ' + name);
+  }
+
+  const { load } = require('js-yaml');
+  const manifest = load(await fs.promises.readFile(path.join(directory, 'latest.yml'), 'utf8'));
+  const files = Array.isArray(manifest?.files) ? manifest.files.filter(file => file?.url === installer) : [];
+  if (manifest?.version !== version || manifest.path !== installer || files.length !== 1) {
+    throw Error('The update manifest does not name the Windows installer for ' + version);
+  }
+  const installerPath = path.join(directory, installer);
+  const size = (await fs.promises.stat(installerPath)).size;
+  const checksum = createHash('sha512');
+  for await (const chunk of fs.createReadStream(installerPath)) checksum.update(chunk);
+  const sha512 = checksum.digest('base64');
+  if (files[0].size !== size || files[0].sha512 !== sha512 || manifest.sha512 !== sha512) {
+    throw Error('The update manifest size or SHA-512 does not match the Windows installer.');
   }
 }
 async function run(){
@@ -38,4 +63,4 @@ async function run(){
   try{await buildInstaller();}finally{cleanup();}
 }
 if (require.main === module) run().catch(error => { console.error(error.message); process.exitCode = 1; });
-module.exports = { releaseSettings };
+module.exports = { releaseSettings, verifyReleaseFiles };

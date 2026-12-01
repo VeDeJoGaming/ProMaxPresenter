@@ -1,3 +1,8 @@
+## Automatisk kontroll av oppdateringspakken, 1. desember 2026
+
+- `npm run dist:release` avbryter hvis Windows-installasjonen eller blokkartet mangler eller er tomt, eller hvis versjon, filnavn, størrelse eller SHA-512 i `latest.yml` ikke samsvarer med installasjonsfila.
+- 107 enhetstester bestod. Kontrollen godtok den eksisterende 1.5.1-pakken og bestod gjennom et nytt, upublisert distribusjonsbygg. Endringen gjelder kun byggeprosessen.
+
 ## Sikker utpakking av uBlock-arkivet, 30. november 2026
 
 - ProMax 1.5.1 bruker nå en avgrenset ZIP-leser for den offisielle uBlock-pakken. Installatøren godtar vanlige filer og mapper under den forventede arkivmappen og avbryter ved avvik. Nedlastingen verifiseres fortsatt mot leverandørens SHA-256.
