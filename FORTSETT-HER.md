@@ -1,3 +1,8 @@
+## Filer for valgt Windows-versjon, 2. desember 2026
+
+- GitHub-jobben velger installasjonen og blokkartet for én bestemt versjon når den lager kontrollsummer, lagrer byggefilene og klargjør utgivelsen. `latest.yml` godtas når det viser til akkurat den samme installasjonen.
+- 107 enhetstester bestod. En lokal prøve med eldre filer i distribusjonsmappen bekreftet at de utelates. Den eksisterende 1.5.1-pakken bestod manifestkontrollen. Endringen gjelder byggeprosessen, og utgivelsen er upublisert.
+
 ## Automatisk kontroll av oppdateringspakken, 1. desember 2026
 
 - `npm run dist:release` avbryter hvis Windows-installasjonen eller blokkartet mangler eller er tomt, eller hvis versjon, filnavn, størrelse eller SHA-512 i `latest.yml` ikke samsvarer med installasjonsfila.

@@ -51,6 +51,7 @@ jobs:
           } else {
             'build=true' >> $env:GITHUB_OUTPUT
             "RELEASE_VERSION=$releaseVersion" >> $env:GITHUB_ENV
+            "RELEASE_INSTALLER=ProMax-Presenter-Setup-$releaseVersion.exe" >> $env:GITHUB_ENV
           }
       - if: steps.version.outputs.build == 'true'
         run: npm ci --no-fund
@@ -103,7 +104,7 @@ jobs:
         if: steps.version.outputs.build == 'true'
         shell: pwsh
         run: |
-          Get-ChildItem dist/*.exe,dist/*.blockmap,dist/latest.yml | ForEach-Object {
+          Get-Item -LiteralPath "dist/$env:RELEASE_INSTALLER","dist/${env:RELEASE_INSTALLER}.blockmap",'dist/latest.yml' -ErrorAction Stop | ForEach-Object {
             $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower()
             "$hash  $($_.Name)"
           } | Set-Content dist/SHA256SUMS.txt -Encoding utf8
@@ -111,16 +112,17 @@ jobs:
         if: steps.version.outputs.build == 'true'
         with:
           name: ProMax-Presenter-${{ env.RELEASE_VERSION }}
+          if-no-files-found: error
           path: |
-            dist/*.exe
-            dist/*.blockmap
+            dist/${{ env.RELEASE_INSTALLER }}
+            dist/${{ env.RELEASE_INSTALLER }}.blockmap
             dist/latest.yml
             dist/SHA256SUMS.txt
       - name: Create the release
         if: steps.version.outputs.build == 'true'
         shell: pwsh
         run: |
-          $files = @(Get-ChildItem dist/*.exe,dist/*.blockmap,dist/latest.yml,dist/SHA256SUMS.txt | ForEach-Object { $_.FullName })
+          $files = @(Get-Item -LiteralPath "dist/$env:RELEASE_INSTALLER","dist/${env:RELEASE_INSTALLER}.blockmap",'dist/latest.yml','dist/SHA256SUMS.txt' -ErrorAction Stop | ForEach-Object { $_.FullName })
           gh release create "v$env:RELEASE_VERSION" @files --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --draft --title "ProMax Presenter $env:RELEASE_VERSION" --notes-file RELEASE-NOTES.md
           if ($LASTEXITCODE -ne 0) { throw 'Could not create the release.' }
       - name: Publish verified updates from main

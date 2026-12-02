@@ -45,8 +45,9 @@ async function verifyReleaseFiles(directory, version) {
 
   const { load } = require('js-yaml');
   const manifest = load(await fs.promises.readFile(path.join(directory, 'latest.yml'), 'utf8'));
-  const files = Array.isArray(manifest?.files) ? manifest.files.filter(file => file?.url === installer) : [];
-  if (manifest?.version !== version || manifest.path !== installer || files.length !== 1) {
+  const files = manifest?.files;
+  if (manifest?.version !== version || manifest.path !== installer ||
+      !Array.isArray(files) || files.length !== 1 || files[0]?.url !== installer) {
     throw Error('The update manifest does not name the Windows installer for ' + version);
   }
   const installerPath = path.join(directory, installer);
