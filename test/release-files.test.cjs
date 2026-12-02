@@ -4,6 +4,8 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
+const { gzipSync } = require('node:zlib');
+const { buildBlockMap } = require('app-builder-lib/out/targets/blockmap/blockmap');
 const { verifyReleaseFiles } = require('../scripts/build-release.cjs');
 
 test('a Windows release requires a nonempty blockmap and installer bytes matching the update manifest', async t => {
@@ -16,8 +18,10 @@ test('a Windows release requires a nonempty blockmap and installer bytes matchin
   const installer = 'ProMax-Presenter-Setup-1.2.3.exe';
   const bytes = 'test installer';
   const sha512 = createHash('sha512').update(bytes).digest('base64');
-  await fs.writeFile(path.join(directory, installer), bytes);
-  await fs.writeFile(path.join(directory, installer + '.blockmap'), 'test block map');
+  const installerPath = path.join(directory, installer);
+  const blockmapPath = installerPath + '.blockmap';
+  await fs.writeFile(installerPath, bytes);
+  await buildBlockMap(installerPath, 'gzip', blockmapPath);
   const manifestPath = path.join(directory, 'latest.yml');
   const manifest = `version: 1.2.3
 files:
@@ -29,6 +33,13 @@ sha512: ${sha512}
 `;
   await fs.writeFile(manifestPath, manifest);
   await verifyReleaseFiles(directory, '1.2.3');
+  const correctBlockmap = await fs.readFile(blockmapPath);
+
+  await fs.writeFile(blockmapPath, gzipSync(JSON.stringify({version: '2', files: []})));
+  await assert.rejects(verifyReleaseFiles(directory, '1.2.3'), /blockmap does not match/);
+  await fs.writeFile(blockmapPath, 'not a blockmap');
+  await assert.rejects(verifyReleaseFiles(directory, '1.2.3'), /blockmap is unreadable/);
+  await fs.writeFile(blockmapPath, correctBlockmap);
 
   const extraFile = '  - url: ProMax-Presenter-Setup-1.2.2.exe\n';
   await fs.writeFile(manifestPath, manifest.replace('\npath:', '\n' + extraFile + 'path:'));

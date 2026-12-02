@@ -1,3 +1,8 @@
+## Kontroll av blokkartet, 2. desember 2026
+
+- Byggejobben beregner blokkartet på nytt fra den ferdige Windows-installasjonen. Den avbryter hvis blokkartet er uleselig eller tilhører en annen installasjonsfil.
+- 107 enhetstester bestod, inkludert avvisning av et uleselig og et gyldig, men feil blokkart. Den eksisterende 1.5.1-pakken bestod kontrollen. Endringen gjelder byggeprosessen, og utgivelsen er upublisert.
+
 ## Filer for valgt Windows-versjon, 2. desember 2026
 
 - GitHub-jobben velger installasjonen og blokkartet for én bestemt versjon når den lager kontrollsummer, lagrer byggefilene og klargjør utgivelsen. `latest.yml` godtas når det viser til akkurat den samme installasjonen.

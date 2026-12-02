@@ -1,6 +1,8 @@
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
-const { createHash } = require('node:crypto');
+const { isDeepStrictEqual } = require('node:util');
+const { gunzipSync } = require('node:zlib');
 const packageInfo = require('../package.json');
 
 function releaseSettings(env = process.env, local = {}) {
@@ -51,12 +53,30 @@ async function verifyReleaseFiles(directory, version) {
     throw Error('The update manifest does not name the Windows installer for ' + version);
   }
   const installerPath = path.join(directory, installer);
-  const size = (await fs.promises.stat(installerPath)).size;
-  const checksum = createHash('sha512');
-  for await (const chunk of fs.createReadStream(installerPath)) checksum.update(chunk);
-  const sha512 = checksum.digest('base64');
-  if (files[0].size !== size || files[0].sha512 !== sha512 || manifest.sha512 !== sha512) {
-    throw Error('The update manifest size or SHA-512 does not match the Windows installer.');
+  const blockmapPath = installerPath + '.blockmap';
+  const scratch = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'promax-verify-blockmap-'));
+  const computedMap = path.join(scratch, 'computed.blockmap');
+  try {
+    // Use the same pinned generator that electron-builder uses for the NSIS installer.
+    const { buildBlockMap } = require('app-builder-lib/out/targets/blockmap/blockmap');
+    const { size, sha512 } = await buildBlockMap(installerPath, 'gzip', computedMap);
+    if (files[0].size !== size || files[0].sha512 !== sha512 || manifest.sha512 !== sha512) {
+      throw Error('The update manifest size or SHA-512 does not match the Windows installer.');
+    }
+    const [declared, computed] = await Promise.all([blockmapPath, computedMap].map(async file => {
+      const compressed = await fs.promises.readFile(file);
+      try {
+        return JSON.parse(gunzipSync(compressed, { maxOutputLength: 32 * 1024 * 1024 }).toString('utf8'));
+      } catch (error) {
+        throw Error('The Windows installer blockmap is unreadable: ' + path.basename(file), { cause: error });
+      }
+    }));
+    if (!isDeepStrictEqual(declared, computed)) {
+      throw Error('The blockmap does not match the Windows installer.');
+    }
+  } finally {
+    await fs.promises.rm(computedMap, { force: true });
+    await fs.promises.rmdir(scratch);
   }
 }
 async function run(){
