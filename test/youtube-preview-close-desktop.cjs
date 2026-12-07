@@ -48,6 +48,14 @@ async function run(){
   await page.evaluate(()=>{window.existingYoutubeCue=state;});await close();
   assert.equal(await page.evaluate(()=>state===existingYoutubeCue&&state.youtube.id===previewEntry.id),true);
   assert.equal(await player.evaluate(()=>document.querySelector('video')===existingPreviewPlayer&&existingPreviewPlayer.currentSrc===existingPreviewSource&&!existingPreviewPlayer.paused),true,'Closing the preview keeps the same video playing on output');
+  // Closing the live operator tile and focused entry details also leaves native output alone.
+  const local=page.locator('#preview .youtube-live-preview-toggle');
+  await local.click();assert.equal(await local.innerText(),'Show preview');
+  await page.evaluate(()=>ProMaxYouTubeLibrary.open(previewEntry));
+  await page.locator('[data-youtube-details-close]').click();
+  assert.equal(await page.evaluate(()=>state===existingYoutubeCue&&ProMaxYouTubeLibrary.focused()===undefined),true);
+  assert.equal(await player.evaluate(()=>document.querySelector('video')===existingPreviewPlayer&&!existingPreviewPlayer.paused),true);
+  await local.click();assert.equal(await local.innerText(),'✕ Close preview');
   await page.evaluate(async()=>{
     await ProMaxYouTubeLibrary.prepare(previewEntry);
     await ProMaxYouTubeLibrary.prepare({...previewEntry,id:'different-entry'});

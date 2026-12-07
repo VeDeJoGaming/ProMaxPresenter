@@ -1,5 +1,39 @@
 (function () {
-  const pools=new WeakMap();
+  const pools=new WeakMap(),frozenStages=new WeakMap();
+  function freezeAnimation(container,animation){
+    const record=frozenStages.get(container);
+    if(!record||!animation||!['pending','running'].includes(animation.playState)&&!animation.pending)return;
+    record.animations.add(animation);animation.pause();
+  }
+  function freezeStage(container,frozen,black=false){
+    let record=frozenStages.get(container);
+    if(frozen){
+      if(!record){
+        const cover=container.ownerDocument.createElement('div');
+        cover.setAttribute('aria-hidden','true');cover.dataset.freezeCover='true';
+        cover.style.cssText='position:absolute;inset:0;background:#000;z-index:2147483647;pointer-events:auto;';
+        record={cover,animations:new Set(),backgroundVideos:new Set(),canvases:new Set()};
+        frozenStages.set(container,record);container.dataset.outputFrozen='true';
+        for(const animation of container.getAnimations?.({subtree:true})||[])freezeAnimation(container,animation);
+        for(const video of container.querySelectorAll('video')){
+          if(!video.paused&&!video.hasAttribute('data-cue'))record.backgroundVideos.add(video);
+          video.pause();
+        }
+        for(const canvas of container.querySelectorAll('canvas'))if(canvas.pauseMotion?.())record.canvases.add(canvas);
+      }
+      if(black&&!record.cover.isConnected)container.append(record.cover);
+      else if(!black)record.cover.remove();
+      return;
+    }
+    if(!record)return;
+    frozenStages.delete(container);delete container.dataset.outputFrozen;record.cover.remove();
+    // Render will resume a retained local cue itself, without another seek.
+    if(!black){
+      for(const video of record.backgroundVideos)if(video.isConnected&&!video.ended)video.play().catch(()=>{});
+      for(const canvas of record.canvases)if(canvas.isConnected)canvas.resumeMotion?.();
+      for(const animation of record.animations)if(animation.playState==='paused')animation.play();
+    }
+  }
   function pool(doc) {
     if (!pools.has(doc)) { const holder=doc.createElement('div');holder.hidden=true;doc.body.append(holder);pools.set(doc,{holder,videos:new Map()}); }
     return pools.get(doc);
@@ -52,6 +86,9 @@
         video.dataset.command=String(cue.command);
         const synchronize=()=>{
           if (!video.isConnected || video.dataset.command!==String(cue.command)) return;
+          // Metadata can arrive after the operator freezes the output. Do not
+          // seek into an advancing timeline or auto-start behind that hold.
+          if(frozenStages.has(container)){delete video.dataset.command;return;}
           const position=cue.position+(cue.paused?0:Math.max(0,(Date.now()-cue.at)/1000));
           video.currentTime=Number.isFinite(video.duration) && video.duration>0 ? (cue.loop?position%video.duration:Math.min(position,video.duration)) : position;
           if (cue.paused) video.pause();else video.play().catch(()=>{});
@@ -132,5 +169,5 @@
     const image=thumbnail.ownerDocument.createElement('img');image.src=imageUrl;image.alt='';image.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000';
     thumbnail.prepend(image);caption.style.cssText='position:absolute;bottom:4%;left:5%;width:90%;background:#000b;border-radius:4px;padding:3px';
   }
-  window.ProMaxPlayback={warm,render,fit,renderText,renderLiveText,release,clear,addSlideImage};
+  window.ProMaxPlayback={warm,render,fit,renderText,renderLiveText,release,clear,addSlideImage,freezeStage,freezeAnimation};
 })();

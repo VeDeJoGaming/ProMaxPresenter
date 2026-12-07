@@ -1,5 +1,6 @@
 (() => {
   let activeItem=null,liveCue=null,marked=null;
+  let orderTarget=null,orderDraft=[],orderBase=null,orderSaving=false;
   const liveRows=new Map(),liveFolders=new Map();
   const liveJump=document.createElement('button');liveJump.id='meeting-open-live';liveJump.type='button';liveJump.className='subtle wide';liveJump.textContent='Open live item';liveJump.hidden=true;liveJump.onclick=returnToLive;$('live-label').after(liveJump);
   const node=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
@@ -14,16 +15,19 @@
   function trackCue(context){liveCue=context?{...context,cue:state}:null;markLive();}
   function liveSongTarget(){const live=window.ProMaxControls?.liveSlide?.();return live&&songs.some(song=>song.id===live.songId&&song.slides.some(slide=>slide.id===live.slideId))?live:null;}
   async function returnToLive(){
-    if($('open-output').getAttribute('aria-pressed')!=='true')return false;
+    if($('open-output').getAttribute('aria-pressed')!=='true'||window.ProMaxOutput?.isFrozen())return false;
     const f=meetingFolders.find(f=>f.id===liveCue?.folderId),item=f?.items.find(i=>i.id===liveCue?.itemId);
     if(item&&liveCue.cue===state){meetingSelected=f.id;await open(item);liveRows.get(f.id+':'+item.id)?.article.querySelector('.meeting-item-open')?.focus();return true;}
     const song=liveSongTarget();if(!song)return false;select(null);selectSong(song.songId);$('library').querySelector('.song.active')?.focus();return true;
   }
   function markLive(active=$('open-output').getAttribute('aria-pressed')==='true'){
+    const frozen=!!window.ProMaxOutput?.isFrozen();
+    if(frozen)active=false;
+    markSongSequence();
     const valid=active&&liveCue?.cue===state&&meetingFolders.some(f=>f.id===liveCue.folderId&&f.items.some(i=>i.id===liveCue.itemId));
     const canJump=valid||active&&!!liveSongTarget(),jumpLabel=valid?'Open live item':'Open live song';
     if(liveJump.hidden===!!canJump)liveJump.hidden=!canJump;if(liveJump.textContent!==jumpLabel)liveJump.textContent=jumpLabel;
-    const row=valid?liveRows.get(liveCue.folderId+':'+liveCue.itemId):null,folderFlag=valid?liveFolders.get(liveCue.folderId):null,mode=valid?(state.black?'blackout':'live'):'';
+    const row=valid?liveRows.get(liveCue.folderId+':'+liveCue.itemId):null,folderFlag=valid?liveFolders.get(liveCue.folderId):null,mode=valid?((window.ProMaxOutput?.isBlackout?.()??state.black)?'blackout':'live'):'';
     if(marked?.row===row&&marked?.folderFlag===folderFlag&&marked?.mode===mode)return;
     if(marked?.row){delete marked.row.article.dataset.liveCue;marked.row.flag.hidden=true;}if(marked?.folderFlag)marked.folderFlag.hidden=true;
     const label=mode==='blackout'?'BLACKOUT':'LIVE';if(row){row.article.dataset.liveCue=mode;row.flag.textContent=label;row.flag.hidden=false;}if(folderFlag){folderFlag.textContent=label;folderFlag.hidden=false;}
@@ -56,7 +60,8 @@
     }
     if(item.type==='song'){
       const song=songs.find(s=>s.id===item.songId);if(!song){showMissing(item);return;}
-      selectSong(song.id);if(live)goLive(0);
+      if(Array.isArray(item.slideOrder))showSongSequence(item,song,live);
+      else{selectSong(song.id);if(live)goLive(0);}
     } else if(item.type==='bible'||item.type==='text'){
       // Presenting is explicit; selecting the entry only previews its prepared slides.
       showPrepared(item,live);
@@ -75,6 +80,135 @@
     }
     if(['video','document','youtube'].includes(item.type)){const heading=$('feature-view').querySelector('h2');if(heading)heading.textContent=item.title;}
     render();
+  }
+  function editSourceSong(song){selectSong(song.id);render();}
+  function markSongSequence(){
+    const grid=$('song-sequence-preview');
+    if(!grid)return;
+    const current=ProMaxFeatures.liveSongSequence(), frozen=!!window.ProMaxOutput?.isFrozen();
+    const matches=current?.itemId===grid.dataset.sequenceItem&&JSON.stringify(current.order)===grid.dataset.sequenceOrder;
+    const mark=!frozen&&matches?String(current.index):'';
+    if(grid.dataset.sequencePosition!==mark){
+      grid.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+      if(mark)grid.querySelector('[data-sequence-index="'+mark+'"]')?.setAttribute('aria-pressed','true');
+      grid.dataset.sequencePosition=mark;
+    }
+    const status=$('song-sequence-live-status');
+    const label=frozen?'Publikumsbildet er fryst.':
+      current?.itemId!==grid.dataset.sequenceItem?'':
+      matches?'Valgt posisjon: '+(current.index+1)+' av '+current.order.length:
+      'Avspillingen følger den gamle rekkefølgen til du viser et nytt lysbilde.';
+    if(status&&status.textContent!==label)status.textContent=label;
+  }
+  function showSongSequence(item,song,live=false){
+    ProMaxFeatures.showTab('songs');
+    const view=$('feature-view'), api=window.ProMaxSongSequence;
+    for(const child of document.querySelector('.workspace').children)if(child!==view&&child.id!=='meeting-banner'&&!child.classList.contains('workspace-tabs'))child.hidden=true;
+    view.hidden=false;
+    const actions=node('div');actions.className='feature-actions';
+    actions.append(button('Endre sangrekkefølgen',()=>editSongOrder(item)),button('Rediger originalsangen',()=>editSourceSong(song)));
+    const rows=api.resolve(item.slideOrder,song.slides), available=api.snapshot(rows), missing=rows.length-available.slides.length;
+    const status=node('p');status.id='song-sequence-live-status';status.className='sequence-status';status.setAttribute('role','status');
+    view.replaceChildren(node('h2',song.title),node('p','Sangrekkefølge for dette innslaget. Trykk et lysbilde for å vise det.'),actions,status);
+    if(missing)view.append(node('p',missing+' lysbilde'+(missing===1?' mangler':'r mangler')+' i originalsangen og hoppes over. Oppdater rekkefølgen før møtet.'));
+    if(!available.slides.length){view.append(node('p','Ingen lysbilder å vise. Endre rekkefølgen eller bruk originalsangen.'));return;}
+    const grid=node('div');grid.id='song-sequence-preview';grid.className='sequence-grid';
+    grid.dataset.sequenceItem=item.id;grid.dataset.sequenceOrder=JSON.stringify(available.order);
+    const cue={type:'meeting-song',meetingItemId:item.id,title:song.title,...available,meetingContext:cueContext('song',song.id)};
+    let playIndex=0;
+    for(const [i,row] of rows.entries()){
+      if(!row.slide){
+        const absent=button(''+(i+1)+'. Lysbilde mangler',()=>{});absent.className='sequence-card';absent.disabled=true;grid.append(absent);continue;
+      }
+      const position=playIndex++,slide=row.slide;
+      const b=button('',()=>ProMaxFeatures.showDeck(cue,position),'Vis '+(i+1)+': '+(slide.section||slide.label||'Lysbilde'));
+      b.className='sequence-card';b.dataset.sequenceIndex=String(position);b.setAttribute('aria-pressed','false');
+      b.append(node('strong',(i+1)+'. '+(slide.section||slide.label||'Lysbilde')),node('span',slide.text.trim()|| (slide.image?'Bildelysbilde':'Tomt lysbilde')));
+      grid.append(b);
+    }
+    view.append(grid);markSongSequence();if(live)ProMaxFeatures.showDeck(cue,0);
+  }
+  function orderSong(){
+    const f=meetingFolders.find(f=>f.id===orderTarget?.folderId), item=f?.items.find(i=>i.id===orderTarget?.itemId);
+    return {item,song:item?.type==='song'?songs.find(s=>s.id===item.songId):null};
+  }
+  function songOrderAction(folderId,itemId){
+    const f=folder(),item=f?.id===folderId?f.items.find(i=>i.id===itemId&&i.type==='song'):null;
+    if(!item||!songs.some(s=>s.id===item.songId&&s.slides.length))return null;
+    return ()=>editSongOrder(item);
+  }
+  function editSongOrder(chosen){
+    const f=folder(), item=chosen||f?.items.find(i=>i.id===activeItem);
+    const song=item?.type==='song'?songs.find(s=>s.id===item.songId):null;
+    if(!song)return;
+    if(!song.slides.length){notify('Lag lysbilder i originalsangen først.');return;}
+    orderTarget={folderId:f.id,itemId:item.id};orderBase=JSON.stringify(item.slideOrder??null);
+    orderDraft=Array.isArray(item.slideOrder)?item.slideOrder.slice():song.slides.map(s=>s.id);
+    orderStatus.textContent='';orderDialog.showModal();drawOrder();
+  }
+  function drawOrder(focusIndex,action){
+    const {song}=orderSong(), y=orderList.scrollTop;
+    const rows=window.ProMaxSongSequence.resolve(orderDraft,song?.slides||[]);
+    const choice=orderAvailable.value;
+    const groups=window.ProMaxSongSequence.sections(song?.slides||[]);
+    orderOptions=[...groups.map(g=>({name:g.name+' · '+g.ids.length+' lysbilde'+(g.ids.length===1?'':'r')+' (fra '+(g.index+1)+')',ids:g.ids})),
+      ...(song?.slides||[]).map((s,i)=>({name:'Lysbilde '+(i+1)+' · '+(s.section||s.label||'Lysbilde')+' · '+s.text.replace(/\s+/g,' ').slice(0,50),ids:[s.id]}))];
+    const groupOptions=node('optgroup');groupOptions.label='Deler av sangen';
+    const singleOptions=node('optgroup');singleOptions.label='Enkeltlysbilder';
+    orderOptions.forEach((entry,index)=>(index<groups.length?groupOptions:singleOptions).append(new Option(entry.name,String(index))));
+    orderAvailable.replaceChildren(groupOptions,singleOptions);
+    if(choice&&orderOptions[Number(choice)])orderAvailable.value=choice;
+    orderList.replaceChildren(...rows.map((row,index)=>{
+      const li=node('li'), line=node('div');line.className='sequence-editor-row';line.dataset.position=String(index);
+      const slide=row.slide;
+      const label=node('span',slide?(slide.section||slide.label||'Lysbilde')+' · '+(slide.text.trim().replace(/\s+/g,' ').slice(0,65)||'Bildelysbilde'):'Lysbilde mangler i originalsangen');
+      label.className='sequence-editor-label';line.append(label);
+      const act=(command,text,cb)=>{
+        const b=button(text,cb,command+' posisjon '+(index+1));b.dataset.action=command;return b;
+      };
+      const up=act('Flytt opp','↑',()=>moveOrder(index,-1));
+      const down=act('Flytt ned','↓',()=>moveOrder(index,1));
+      const duplicate=act('Gjenta','Gjenta',()=>{
+        if(orderDraft.length>=window.ProMaxSongSequence.MAX)return;
+        orderDraft.splice(index+1,0,row.id);drawOrder(index+1,'Gjenta');
+      });
+      const remove=act('Fjern','×',()=>{orderDraft.splice(index,1);drawOrder(Math.min(index,orderDraft.length-1),'Fjern');});
+      up.disabled=index===0;down.disabled=index===rows.length-1;duplicate.disabled=!slide||rows.length>=window.ProMaxSongSequence.MAX;
+      line.append(up,down,duplicate,remove);li.append(line);return li;
+    }));
+    orderSummary.textContent=''+rows.length+' posisjon'+(rows.length===1?'':'er')+(rows.some(r=>!r.slide)?' · noen lysbilder mangler':'');
+    orderSave.disabled=orderSaving||!rows.some(r=>!!r.slide);
+    orderAvailable.disabled=!orderOptions.length||orderSaving;orderAdd.disabled=!orderOptions.length||orderDraft.length>=window.ProMaxSongSequence.MAX||orderSaving;
+    orderList.scrollTop=y;
+    if(Number.isInteger(focusIndex)&&focusIndex>=0){
+      const line=orderList.querySelector('[data-position="'+focusIndex+'"]');
+      line?.querySelector('[data-action="'+action+'"]:not(:disabled)')?.focus();
+      line?.scrollIntoView({block:'nearest'});
+    }
+  }
+  function moveOrder(index,delta){
+    const target=index+delta;
+    if(target<0||target>=orderDraft.length)return;
+    [orderDraft[index],orderDraft[target]]=[orderDraft[target],orderDraft[index]];
+    drawOrder(target,delta<0?'Flytt opp':'Flytt ned');
+  }
+  async function saveOrder(original=false){
+    if(orderSaving||ProMaxControls.busy)return;
+    const {item,song}=orderSong();
+    if(!item||!song||orderBase!==JSON.stringify(item.slideOrder??null)){orderStatus.textContent='Sangen eller rekkefølgen har endret seg. Lukk og prøv igjen.';return;}
+    const useOriginal=original||window.ProMaxSongSequence.isOriginal(orderDraft,song.slides);
+    if(!useOriginal&&!window.ProMaxSongSequence.resolve(orderDraft,song.slides).some(x=>x.slide))return;
+    orderSaving=true;orderSave.disabled=true;
+    const draft=orderDraft.slice();
+    await ProMaxControls.mutate('Endre sangrekkefølge',()=>{
+      const target=orderSong().item;
+      if(!target)return;
+      if(useOriginal)delete target.slideOrder;else target.slideOrder=draft;
+    });
+    orderSaving=false;
+    const result=orderSong().item;
+    if(!result||(useOriginal?result.slideOrder!==undefined:JSON.stringify(result.slideOrder)!==JSON.stringify(draft))){orderStatus.textContent='Kunne ikke lagre rekkefølgen.';drawOrder();return;}
+    orderDialog.close();
   }
   function showPrepared(item,live=false){
     ProMaxFeatures.showTab('songs');
@@ -121,6 +255,9 @@
     document.querySelector('[data-tab="songs"]').textContent=f?'Meeting':'Songs';
     $('song-library-area').hidden=!!f;$('meeting-plan').hidden=!f;$('meeting-banner').hidden=!f;
     $('add-song-meeting').hidden=!f||f.items.some(item=>item.type==='song'&&item.songId===selected);
+    const songItem=f?.items.find(item=>item.id===activeItem&&item.type==='song');
+    orderOpen.hidden=!songItem||!songs.some(s=>s.id===songItem.songId&&s.slides.length);
+    orderView.hidden=!Array.isArray(songItem?.slideOrder)||(!$('feature-view').hidden&&Boolean($('song-sequence-preview')));
     if(!f){markLive();document.dispatchEvent(new Event('promax:meetings-rendered'));return;}
     updateNotes();
     $('meeting-folder-title').textContent=f.name;
@@ -130,7 +267,7 @@
     for(const [index,item] of f.items.entries()){
       const row=node('div');row.className='meeting-item'+(activeItem===item.id?' active':'');row.dataset.folderId=f.id;row.dataset.itemId=item.id;
       const grip=button('⠿',()=>{},'Move '+title(item)+' · Drag or use Alt+↑ / Alt+↓');grip.className='meeting-item-drag-handle';grip.title='Drag to move this item';
-      const selectButton=button('',()=>open(item));selectButton.className='meeting-item-open';selectButton.setAttribute('aria-pressed',String(activeItem===item.id));selectButton.append(node('small',`${index+1} · ${item.type==='document'?'PowerPoint':item.type}`),node('span',title(item)));
+      const selectButton=button('',()=>open(item));selectButton.className='meeting-item-open';selectButton.setAttribute('aria-pressed',String(activeItem===item.id));selectButton.append(node('small',`${index+1} · ${item.type==='document'?'PowerPoint':item.type}${Array.isArray(item.slideOrder)?' · Egen rekkefølge':''}`),node('span',title(item)));
       const noteFlag=node('small','✎ Operator note');noteFlag.className='meeting-item-note';noteFlag.hidden=!item.operatorNotes?.trim();selectButton.append(noteFlag);
       const liveFlag=node('small','LIVE');liveFlag.className='meeting-item-live';liveFlag.hidden=true;selectButton.append(liveFlag);liveRows.set(f.id+':'+item.id,{article:row,flag:liveFlag});
       if(planned){const time=planned.rows[index],duration=ProMaxMeetingPlan.minutes(item.plannedMinutes);if(duration!==null||time.start!==null){const badge=node('small',(time.start!==null?ProMaxMeetingPlan.clock(time.start)+(duration!==null?' · ':''):'')+(duration!==null?ProMaxMeetingPlan.durationLabel(duration):''));badge.className='meeting-item-timing';selectButton.append(badge);}}
@@ -156,6 +293,24 @@
   for(const [label,tab] of [['Bible passages','bible'],['Videos & YouTube','videos'],['PowerPoint','presentations'],['Gjett prisen','price-game']])addMenu.append(button(label,()=>{addMenu.open=false;ProMaxFeatures.showTab(tab);render();}));
   addMenu.append(button('Text',()=>{addMenu.open=false;$('quick-text').closest('details').open=true;$('quick-text').focus();}));
   $('meeting-plan').append(addMenu);
+  const orderOpen=button('Sangrekkefølge',()=>editSongOrder());orderOpen.id='meeting-song-order';orderOpen.hidden=true;
+  const orderView=button('Vis møtets sangrekkefølge',()=>{const f=folder(),item=f?.items.find(i=>i.id===activeItem);if(item)open(item);});orderView.id='meeting-song-order-view';orderView.hidden=true;
+  $('meeting-plan').append(orderOpen,orderView);
+  const orderDialog=node('dialog');orderDialog.id='meeting-song-sequence-dialog';orderDialog.setAttribute('aria-labelledby','meeting-song-sequence-title');
+  const orderHeading=node('h2','Sangrekkefølge i møtet');orderHeading.id='meeting-song-sequence-title';
+  const orderAddRow=node('div');orderAddRow.className='sequence-add-controls';
+  const orderLabel=node('label','Del eller lysbilde');const orderAvailable=node('select');orderAvailable.id='meeting-song-sequence-source';orderLabel.append(orderAvailable);
+  let orderOptions=[];
+  const orderAdd=button('Legg til sist',()=>{const entry=orderOptions[Number(orderAvailable.value)];if(!entry)return;if(orderDraft.length+entry.ids.length>window.ProMaxSongSequence.MAX){orderStatus.textContent='Du kan ha opptil '+window.ProMaxSongSequence.MAX+' posisjoner.';return;}orderDraft.push(...entry.ids);drawOrder(orderDraft.length-1,'Gjenta');});
+  orderAddRow.append(orderLabel,orderAdd);
+  const orderList=node('ol');orderList.className='sequence-editor-list';orderList.id='meeting-song-sequence-list';
+  const orderSummary=node('p');orderSummary.setAttribute('role','status');
+  const orderStatus=node('p');orderStatus.setAttribute('role','status');
+  const orderActions=node('div');orderActions.className='dialog-actions';
+  const orderSave=button('Lagre rekkefølge',()=>saveOrder());orderSave.className='primary';
+  orderActions.append(button('Avbryt',()=>orderDialog.close()),button('Bruk originalrekkefølgen',()=>saveOrder(true)),orderSave);
+  orderDialog.append(orderHeading,node('p','Rekkefølgen gjelder bare dette innslaget. Bruk Gjenta, eller legg til et helt vers eller refreng fra lista.'),orderAddRow,orderSummary,orderList,orderStatus,orderActions);
+  document.body.append(orderDialog);
   const banner=node('div');banner.id='meeting-banner';banner.hidden=true;
   const name=node('input');name.id='meeting-name';name.setAttribute('aria-label','Meeting name');
   name.oninput=()=>{const f=folder();if(f){f.name=name.value;scheduleSave();render();}};
@@ -197,6 +352,6 @@
   function onTab(){overview.hidden=true;banner.hidden=!folder();document.querySelector('.workspace-tabs').hidden=false;}
   function markSlide(id,index){const grid=$('feature-view').querySelector('.prepared-slides');if(!grid||grid.dataset.meetingItem!==id)return;[...grid.children].forEach((b,i)=>{b.dataset.selected=String(i===index);b.querySelector('.thumbnail').setAttribute('aria-pressed',String(i===index));});}
   const originalLive=goLive;goLive=function(index){const context=cueContext('song',selected),before=state,result=originalLive(index);if(state!==before)trackCue(context);return result;};
-  window.ProMaxMeetings={create,select,add,addSong,open,move,remove,render,folder,onTab,markSlide,cueContext,trackCue,markLive,returnToLive,refresh:()=>{const f=folder();const item=f?.items.find(i=>i.id===f.selectedItem);render();if(item)open(item);else if(f)showOverview();else selectSong(selected)}};
+  window.ProMaxMeetings={create,select,add,addSong,open,move,remove,render,folder,onTab,markSlide,songOrderAction,markSongSequence,cueContext,trackCue,markLive,returnToLive,refresh:()=>{const f=folder();const item=f?.items.find(i=>i.id===f.selectedItem);render();if(item)open(item);else if(f)showOverview();else selectSong(selected)}};
   render();if(folder())select(meetingSelected);
 })();

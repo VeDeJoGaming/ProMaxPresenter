@@ -74,9 +74,10 @@ select option,select optgroup{background:var(--pm-panel);color:var(--pm-text)}
 @media(max-width:1200px){#status{display:none}body>header{min-height:84px}.brand{gap:8px}body>main>.workspace{padding:20px 16px}}
 @media(max-width:900px){body>header{align-items:flex-start;padding-right:145px;gap:12px}header .header-actions{flex:1}body>main{grid-template-columns:180px minmax(280px,1fr) 300px}}
 @media(max-width:760px){body>main{overflow-x:auto;grid-template-columns:180px 320px 300px}body>header{padding-top:42px;padding-right:16px}.brand{font-size:15px}}
-#open-output::after,#blackout::after{display:inline-block;margin-left:8px;padding:1px 4px;border:1px solid currentColor;border-radius:3px;font-size:9px;opacity:.65;vertical-align:1px}
-#open-output::after{content:'Ctrl+Enter'}#blackout::after{content:'Ctrl+B'}#clear::after{content:'Ctrl+Shift+C';font-size:9px;opacity:.65}
-#blackout::after,#clear::after{display:block;margin:4px 0 0}
+#open-output::after{display:inline-block;margin-left:8px;padding:1px 4px;border:1px solid currentColor;border-radius:3px;font-size:9px;opacity:.65;vertical-align:1px}
+#open-output::after{content:'Ctrl+Enter'}
+.youtube-detail-actions{justify-content:flex-end}
+.youtube-live-preview-toggle{position:absolute;z-index:5;top:8px;right:8px;padding:4px 8px;font-size:11px}
 .youtube-card .youtube-preview-actions{justify-content:flex-end;margin-top:12px}
 body>main{grid-template-rows:minmax(0,1fr)}
 body>main>aside,body>main>.workspace,body>main>.control{align-self:stretch;position:relative;top:auto}

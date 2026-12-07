@@ -247,7 +247,8 @@
     let canvas=container.ownerDocument.createElement('canvas');
     const isOutput=container.id==='stage',isGallery=!!container.closest('.visual-option');
     let dirty=true,quality=options.renderQuality||'auto',maxWidth=isOutput?(quality==='performance'?1280:quality==='quality'?1920:1600):isGallery?384:480;
-    const size=()=>{const width=animated?Math.max(isGallery?384:320,Math.min(maxWidth,container.clientWidth||960)):isGallery?192:320;const height=Math.max(1,Math.round(width*(isOutput?(container.clientHeight||width*9/16)/(container.clientWidth||width):9/16)));if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;dirty=true;}};
+    const size=()=>{if(pausedAt!==null)return;const width=animated?Math.max(isGallery?384:320,Math.min(maxWidth,container.clientWidth||960)):isGallery?192:320;const height=Math.max(1,Math.round(width*(isOutput?(container.clientHeight||width*9/16)/(container.clientWidth||width):9/16)));if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;dirty=true;}};
+    let pausedAt=null;
     size();container.prepend(canvas);
     let surface=null;
     if(animated&&!isGallery&&window.ProMaxOptics?.families[preset.id]!==undefined){try{surface=window.ProMaxOptics.surface(canvas,preset);}catch{const replacement=container.ownerDocument.createElement('canvas');replacement.width=canvas.width;replacement.height=canvas.height;canvas.replaceWith(replacement);canvas=replacement;}}
@@ -321,10 +322,10 @@
       paint2D(canvas,target);
       if(crossfade){if(!scratch)scratch=canvas.ownerDocument.createElement('canvas');scratch.width=canvas.width;scratch.height=canvas.height;paint2D(scratch,crossfade.from);const ctx=canvas.getContext('2d');ctx.globalAlpha=1-mix;ctx.drawImage(scratch,0,0);ctx.globalAlpha=1;}
     };
-    canvas.drawFrame=()=>{dirty=true;render(performance.now(),false);};
+    canvas.drawFrame=()=>{if(pausedAt!==null)return;dirty=true;render(performance.now(),false);};
     canvas.captureFrame=()=>{canvas.drawFrame();return canvas.toDataURL();};
     const tick=now=>{
-      if(stopped)return;
+      if(stopped||pausedAt!==null)return;
       if(!canvas.isConnected){canvas.stop();return;}
       if(!isOutput&&(container.ownerDocument.hidden||!isGallery&&container.ownerDocument.querySelector('dialog[open]'))){last=now;frame=requestAnimationFrame(tick);return;}
       const elapsed=now-last;
@@ -343,6 +344,15 @@
     else{render(performance.now());if(!animated){const saved=canvas.ownerDocument.createElement('canvas');saved.width=canvas.width;saved.height=canvas.height;saved.getContext('2d').drawImage(canvas,0,0);stillFrames.set(stillKey,saved);if(stillFrames.size>96)stillFrames.delete(stillFrames.keys().next().value);}}
     const observer=animated&&typeof ResizeObserver!=='undefined'?new ResizeObserver(size):null;observer?.observe(container);
     if(animated)frame=requestAnimationFrame(tick);
+    canvas.pauseMotion=()=>{if(stopped||!animated||pausedAt!==null)return false;pausedAt=performance.now();cancelAnimationFrame(frame);return true;};
+    canvas.resumeMotion=()=>{
+      if(stopped||!animated||pausedAt===null)return;
+      const now=performance.now(),gap=now-pausedAt;pausedAt=null;
+      // Advance from the displayed phase, not from time spent on hold.
+      if(started)started+=gap;
+      if(crossfade){crossfade.at+=gap;crossfade.from.at+=gap;}
+      previous=now;last=now;windowFrames=0;windowStarted=now;size();frame=requestAnimationFrame(tick);
+    };
     canvas.stop=()=>{if(stopped)return;stopped=true;cancelAnimationFrame(frame);observer?.disconnect();surface?.stop();};
     return canvas;
   }
@@ -389,7 +399,7 @@
       let timeout,begun=false,stopped=false;
       snapshot.stop=()=>{if(stopped)return;stopped=true;clearTimeout(timeout);snapshot.getAnimations().forEach(a=>a.cancel());snapshot.remove();snapshot.width=1;snapshot.height=1;};
       snapshot.className='media background-fade';snapshot.style.cssText='z-index:1;pointer-events:none';container.append(snapshot);
-      const start=()=>{if(begun||stopped)return;begun=true;clearTimeout(timeout);if(!snapshot.isConnected||backgroundStates.get(container)!==record)return;const animation=snapshot.animate([{opacity:1},{opacity:0}],{duration:1500,easing:'ease-in-out',fill:'forwards'});animation.onfinish=()=>snapshot.stop();};
+      const start=()=>{if(begun||stopped)return;begun=true;clearTimeout(timeout);if(!snapshot.isConnected||backgroundStates.get(container)!==record)return;const animation=snapshot.animate([{opacity:1},{opacity:0}],{duration:1500,easing:'ease-in-out',fill:'forwards'});animation.onfinish=()=>snapshot.stop();ProMaxPlayback.freezeAnimation(container,animation);};
       const media=container.querySelector('img.media,video.media');
       if(media&&(media.tagName==='IMG'?!media.complete:media.readyState<2)){media.addEventListener(media.tagName==='IMG'?'load':'loadeddata',start,{once:true});media.addEventListener('error',start,{once:true});timeout=setTimeout(start,6000);}else start();
     };

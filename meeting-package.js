@@ -72,6 +72,7 @@
         } else {
           const ref = i.type==='song'?i.songId:i.assetId;
           out.ref = ref != null ? id(ref) : (i.ref != null?id(i.ref):null);
+          if (i.type==='song'&&i.slideOrder!=null) out.slideOrder=array(i.slideOrder,5000).map(id);
         }
         return out;
       })};
@@ -124,7 +125,12 @@
       if (item.type==='text'||item.type==='bible') return item.slides.some(s=>s.text.trim()||s.image||s.priceRound)?[]:[label+' – ingen ferdige lysbilder'];
       const asset=records[item.type].get(item.ref);
       if (!asset) return [label+' – innhold mangler'];
-      if (item.type==='song'&&!asset.slides.some(s=>s.text.trim()||s.image)) return [label+' – ingen ferdige lysbilder'];
+      if (item.type==='song') {
+        const source=new Map(asset.slides.map(s=>[s.id,s]));
+        const slides=Array.isArray(item.slideOrder)?item.slideOrder.map(id=>source.get(id)):asset.slides;
+        if (slides.some(s=>!s)) return [label+' – rekkefølgen inneholder lysbilder som mangler'];
+        if (!slides.some(s=>s.text.trim()||s.image)) return [label+' – ingen ferdige lysbilder'];
+      }
       if (item.type==='youtube'&&!asset.localAssetId) return [label+' – trenger internett (YouTube)'];
       return [];
     });

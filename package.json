@@ -20,7 +20,8 @@
     "verify": "electron . --smoke-test --feature-test --release-test",
     "test:backup": "node tests/backup-roundtrip.cjs",
     "test:private": "node test/private-content-browser.cjs",
-    "test:ui": "node test/ui-performance-browser.cjs",
+    "test:ui": "node test/ui-performance-browser.cjs && npm run test:operator",
+    "test:operator": "node test/operator-surface-browser.cjs && node test/output-freeze-browser.cjs && node test/meeting-song-sequence-browser.cjs && node test/context-menu-browser.cjs && node test/youtube-close-browser.cjs",
     "test:text": "node test/text-output-browser.cjs"
   },
   "dependencies": {

@@ -19,7 +19,15 @@
       }
       if(item.type==='song'){
         const song=songs.get(item.songId);if(!song){result.message='This song is no longer in the library.';return result;}
-        result.title=song.title||result.title;slides(song.slides,!!song.lyrics?.trim());result.songId=song.id;
+        result.title=song.title||result.title;result.songId=song.id;
+        if(Array.isArray(item.slideOrder)){
+          const source=index(song.slides), lineup=item.slideOrder.map(id=>source.get(id)), missing=lineup.filter(s=>!s).length;
+          if(missing||!lineup.length){
+            result.message=missing?`${missing} position${missing===1?'':'s'} refer to missing slides. Edit the song order.`:'This song order has no slides.';
+            result.action=null;return result;
+          }
+          slides(lineup);
+        }else slides(song.slides,!!song.lyrics?.trim());
       }else if(item.type==='bible'||item.type==='text'){
         result.action=null;slides(item.slides);
       }else if(item.type==='video')video(item.assetId);

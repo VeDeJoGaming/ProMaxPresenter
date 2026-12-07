@@ -1,16 +1,27 @@
 const stage = document.getElementById('stage');
 let previous = null;
-addEventListener('resize',()=>{const text=stage.querySelector('.screen-text');if(previous){if(text)text.style.fontSize=previous.settings.fontSize+'vw';ProMaxPlayback.fit(stage);}});
+addEventListener('resize',()=>{if(stage.dataset.outputFrozen)return;const text=stage.querySelector('.screen-text');if(previous){if(text)text.style.fontSize=previous.settings.fontSize+'vw';ProMaxPlayback.fit(stage);}});
 let performanceCanvas=null,lastFrames=0,lastSample=performance.now();
 setInterval(()=>{
+  if(stage.dataset.outputFrozen){performanceCanvas=null;return;}
   const canvas=stage.querySelector('canvas[data-glass]'),stats=canvas?.getRenderStats?.(),now=performance.now();
   if(!stats||stats.preset==='solid'){if(performanceCanvas)window.promaxDesktop.performance(null);performanceCanvas=null;return;}
   if(performanceCanvas===canvas)window.promaxDesktop.performance({fps:Math.round((stats.frames-lastFrames)*1000/(now-lastSample)),width:stats.width,height:stats.height});
   performanceCanvas=canvas;lastFrames=stats.frames;lastSample=now;
 },2000);
 document.addEventListener('promax-youtube-status',event=>window.promaxDesktop.youtubeStatus(event.detail));
-window.promaxDesktop.onState(value => {
+function paintOutput(value){
   const finish=ProMaxVisuals.beginBackground(document,stage,value);renderOutput(value);finish();ProMaxCountdownOverlay.render(document,stage,value);
+}
+window.promaxDesktop.onState(value => {
+  if(value.frozen){
+    if(!previous&&!value.black)paintOutput({...value,black:false});
+    if(value.youtube&&!stage.dataset.outputFrozen)ProMaxYouTube.freeze?.(document,true);
+    ProMaxPlayback.freezeStage(stage,true,value.black);
+    return;
+  }
+  ProMaxPlayback.freezeStage(stage,false,value.black);
+  paintOutput(value);
 });
 function renderOutput(value) {
   if(ProMaxScoreboard.render(document,stage,value)){previous=value;return;}

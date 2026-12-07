@@ -16,8 +16,14 @@ async function run(){
     const opened=app.waitForEvent('window',p=>p.url().endsWith('/desktop/output.html'));await page.evaluate(()=>openOutput());const output=await opened;output.on('pageerror',e=>errors.push(e.message));
     await output.waitForFunction(()=>document.querySelector('.score-total')?.textContent==='6');await output.waitForFunction(()=>document.querySelector('.score-stage')?.clientWidth>0&&getComputedStyle(document.querySelector('.score-grid')).display==='grid');
     await page.locator('#score-hold').click();
+    const scoresBeforeClear=await page.evaluate(()=>structuredClone(settings.scoreboard));
     await page.locator('#clear').click();
-    assert.equal(await page.locator('#score-finish').isVisible(),true,'Clear text keeps the held round active');
+    await output.waitForFunction(()=>!document.querySelector('.score-stage'));
+    assert.equal(await page.locator('#score-finish').isVisible(),false,'Clear ends the displayed score reveal');
+    assert.deepEqual(await page.evaluate(()=>settings.scoreboard),scoresBeforeClear,'Clear does not reset saved scores');
+    await page.locator('#score-show').click();
+    await output.waitForFunction(()=>document.querySelector('.score-total')?.textContent==='6');
+    await page.locator('#score-hold').click();
     await page.locator('.score-plus').first().click();
     await page.locator('.score-plus').nth(1).click();
     assert.deepEqual(await output.locator('.score-total').allTextContents(),['6','0','0']);

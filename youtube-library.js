@@ -3,6 +3,8 @@
   let entryQueue=Promise.resolve();
   function entryOperation(action){const operation=entryQueue.then(action);entryQueue=operation.catch(()=>{});return operation;}
   const statuses=new Map(),outputPositions=new Map(),browserInfo=new Map();
+  const iframeReady=new Set();
+  const frozen=()=>window.ProMaxOutput?.isFrozen?.()===true;
   const nativeBrowser=!!window.promaxDesktop?.prepareYouTubeBrowser;
   const node=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
   const button=(text,action)=>{const b=node('button',text);b.type='button';b.onclick=action;return b;};
@@ -18,6 +20,10 @@
     await entryOperation(()=>persist([...entries,entry]));await prepare(entry);return entry;
   }
   async function prepare(entry){
+    if(nativeBrowser&&window.ProMaxOutput?.heldYouTube?.()?.nativeBrowser){
+      notify('Unfreeze the presentation before preparing YouTube.');
+      return;
+    }
     if(state.youtube?.nativeBrowser){
       refreshIfVisible();
       notify(state.youtube.id===entry.id?'This video is already on the presentation screen.':'Stop the live YouTube video before preparing another one.');
@@ -35,6 +41,13 @@
     if(state.youtube?.id!==id){statuses.set(id,'Not prepared');browserInfo.delete(id);}
     ProMaxYouTube.warm(document,null);refreshIfVisible();paint();
     window.promaxDesktop?.closeYouTubePreview?.(id).catch(error=>notify('Could not close the YouTube preview: '+error.message));
+  }
+  function closeDetails(){
+    const id=onlyEntry;if(!id)return;
+    onlyEntry=null;
+    if(prepared?.id===id)closePreview(id);
+    else refresh();
+    document.querySelector('[data-tab="videos"]')?.focus({preventScroll:true});
   }
   async function play(entry){
     if(entry.localAssetId){const asset=ProMaxFeatures.getVideos().find(a=>a.id===entry.localAssetId);if(!asset){notify('The local copy is missing. Attach it again before presenting.');return;}await ProMaxFeatures.playVideo(asset,{start:entry.start,meetingContext:window.ProMaxMeetings?.cueContext('youtube',entry.id)});return;}
@@ -70,6 +83,11 @@
   function render(view){
     window.ProMaxControls?.changed();
     const section=node('section');section.className='youtube-library';if(!onlyEntry)section.append(node('h2','YouTube'));
+    else{
+      const toolbar=node('div');toolbar.className='feature-actions youtube-detail-actions';
+      const close=button('✕ Close video details',closeDetails);close.dataset.youtubeDetailsClose=onlyEntry;
+      toolbar.append(close);section.append(toolbar);
+    }
     section.append(node('p',onlyEntry?'Prepare the video silently and choose its quality. Show it on presentation when you are ready.':nativeBrowser?'Prepare opens regular YouTube, plays silently for about 10 seconds, then pauses at the start. Select quality with the player’s gear menu. The same browser moves to the presentation display without reloading. Ads and buffering may still occur.':'Prepare the player before the meeting. YouTube needs internet; ads and buffering may occur. Attach a local video file for ad-free playback.'));
     const form=node('form');form.className='youtube-add';
     const link=node('input');link.type='url';link.required=true;link.placeholder='Paste YouTube video link…';link.setAttribute('aria-label','YouTube video link');link.id='youtube-link';
@@ -101,10 +119,17 @@
     const data=event.detail;
     if(['browser','browser-prepared'].includes(data.type)&&prepared?.id!==data.id&&state.youtube?.id!==data.id)return;
     if(data.type==='error'&&data.code==='browser'&&data.message){if(data.id&&(state.youtube?.id!==data.id||state.youtube.command!==data.command))return;notify(data.message);if(state.youtube?.nativeBrowser&&state.youtube.id===data.id){state={text:'',black:true,pdf:null};paint();}return;}
-    if(data.type==='browser')browserInfo.set(data.id,data);
-    if(data.type==='browser'&&data.isOutput&&!state.black&&state.youtube?.nativeBrowser&&state.youtube.id===data.id)state.youtube.paused=data.paused;
+    if(data.type==='browser'){
+      const old=browserInfo.get(data.id);browserInfo.set(data.id,data);
+      if(old?.isOutput!==data.isOutput||old?.ready!==data.ready)window.ProMaxOutput?.refresh?.();
+    }
+    if(data.type==='browser'&&data.isOutput&&!data.frozen&&!frozen()&&!state.black&&state.youtube?.nativeBrowser&&state.youtube.id===data.id)state.youtube.paused=data.paused;
     if(data.isOutput&&Number.isFinite(data.position))outputPositions.set(data.id,data.position);
-    if(data.isOutput&&data.type==='ended'&&state.youtube?.id===data.id&&!state.youtube.loop){state={text:'',black:false,pdf:null};paint();refresh();}
+    if(data.isOutput&&!frozen()&&data.type==='playing'&&!iframeReady.has(data.id)){
+      iframeReady.add(data.id);window.ProMaxOutput?.refresh?.();
+    }
+    if(data.isOutput&&!frozen()&&['ended','error'].includes(data.type)&&iframeReady.delete(data.id))window.ProMaxOutput?.refresh?.();
+    if(data.isOutput&&!frozen()&&data.type==='ended'&&state.youtube?.id===data.id&&!state.youtube.loop){state={text:'',black:false,pdf:null};paint();refresh();}
     if(entries.find(e=>e.id===data.id)?.localAssetId)return;
     const errors={100:'Video unavailable or private',101:'Embedding disabled by the video owner',150:'Embedding disabled by the video owner',153:'YouTube could not identify the app',network:'Cannot connect to YouTube'};
     const label=data.type==='error'?(errors[data.code]||'YouTube playback failed'):data.type==='browser'?`${data.quality} · ${data.buffered} s buffered · ${data.paused?'Paused':data.isOutput?'Playing on output':'Playing silently'}`:data.type==='browser-prepared'?'Preview finished · Choose quality in the player':data.type==='ready'?'Player ready · Video may still buffer':data.type==='blocked'?'Playback blocked · Use the player’s Play button':data.type==='buffering'?'Buffering…':data.type==='position'?null:data.type;
@@ -122,7 +147,11 @@
     entries,apply:values=>{entries=values;}
   }));
   const history={take:()=>structuredClone(entries),apply:value=>entryOperation(()=>persist(structuredClone(value)))};
-  window.ProMaxYouTubeLibrary={render,add,play,prepare,closePreview,attach,ready,history,withPortableEntries,remove,reorder,list:()=>entries,prepared:()=>prepared?.localAssetId||nativeBrowser?null:prepared,
+  function freezeReady(cue,outputDoc){
+    if(cue?.nativeBrowser){const info=browserInfo.get(cue.id);return !!(info?.ready&&info.isOutput);}
+    return !!cue&&(outputDoc?ProMaxYouTube.isReady(outputDoc,cue):iframeReady.has(cue.id));
+  }
+  window.ProMaxYouTubeLibrary={freezeReady,render,add,play,prepare,closePreview,attach,ready,history,withPortableEntries,remove,reorder,list:()=>entries,prepared:()=>prepared?.localAssetId||nativeBrowser?null:prepared,
     clearFocus:()=>{onlyEntry=null;},focused:()=>entries.find(e=>e.id===onlyEntry),
     open:entry=>{ProMaxFeatures.showTab('videos');onlyEntry=entry.id;refresh();}};
 })();

@@ -142,3 +142,46 @@ aside{position:sticky;top:0;align-self:start;max-height:100vh;overflow-y:auto}#m
 
 #slide-image-editor{margin:0 0 16px}.slide-image-actions{display:flex;gap:8px;flex-wrap:wrap}#slide-image-preview{display:block;max-width:100%;max-height:140px;object-fit:contain;margin-top:10px;border-radius:7px;background:var(--pm-bg)}#slide-image-preview[hidden]{display:none}#slide-image-editor p{margin:8px 0 0}
 #slide-editor .slide-edit-actions{position:sticky;bottom:-24px;background:var(--pm-field);padding:12px 0;margin-bottom:-12px;z-index:2}
+
+
+/* Keep audience controls on one calm row, independent of the preparation pane. */
+.control .transport{display:grid;grid-template-columns:minmax(64px,1fr) minmax(39px,.75fr) minmax(55px,1fr) minmax(60px,1.05fr);gap:5px;width:100%}
+.control .transport-navigation{display:grid;grid-template-columns:1fr 1fr;gap:3px;min-width:0}
+.control .transport button{min-width:0;min-height:40px;margin:0;padding:7px 4px;font-size:12px;white-space:nowrap}
+.control .transport-navigation button{font-size:16px;line-height:1}
+.control #blackout{border-color:#754638}
+.control #blackout[aria-pressed=true]{color:#291412;background:#ffb09c;border-color:#ffb09c;font-weight:650}
+.control .live-dot[data-mode=black]{color:#ffb09c}
+.control #freeze[aria-pressed=true]{background:#f2c183;border-color:#f2c183;color:#261511;font-weight:650}
+.control #freeze:disabled{opacity:.54}
+.control .live-dot[data-mode=frozen]{color:#f2c183}
+.control #freeze-status{grid-column:1;margin:10px 0 0;padding:8px 10px;border-left:2px solid #f2c183;background:var(--pm-selection-bg);color:var(--pm-text);font-size:12px;line-height:1.45}
+.control #live-label{margin:9px 0 16px;overflow-wrap:anywhere}
+.workspace-top>div:first-child{flex:1 1 200px}
+.workspace-top>div:last-child button{font-size:12px;white-space:nowrap}
+#title{min-width:0;text-overflow:ellipsis}
+@media(max-width:1100px){
+  .workspace-top{row-gap:6px}
+  .workspace-top>div:first-child{flex-basis:100%}
+  .workspace-top>div:last-child{justify-content:flex-start;gap:6px}
+  .workspace-top>div:last-child button{padding:7px 9px}
+}
+@media(max-width:740px){
+  .control .transport{grid-template-columns:minmax(58px,1fr) minmax(37px,.75fr) minmax(54px,1fr) minmax(58px,1fr)}
+}
+
+/* Fit more of the running order without removing keyboard or touch actions. */
+#meeting-items .meeting-item-open{min-height:59px;padding:9px 34px 9px 10px}
+#meeting-items .meeting-item-open small:first-child{margin-bottom:4px}
+#meeting-items .meeting-item-drag-handle{top:3px;right:4px}
+#meeting-items .meeting-item-actions{position:absolute;right:4px;bottom:3px;padding:0}
+#meeting-items .meeting-item-actions button{min-width:23px;min-height:23px;padding:1px 5px;color:var(--pm-muted)}
+#meeting-items .meeting-item-actions button:hover{background:var(--pm-selection-bg);color:var(--pm-text)}
+#meeting-items .meeting-item-open:focus-visible{outline-offset:-3px}
+@media(max-width:1100px){
+  .workspace-top{margin-bottom:10px}
+  #lyrics-fold{margin:5px 0 11px}
+  #meeting-plan>button:first-child{margin-bottom:14px}
+}
+
+.control[data-output-mode=black] #freeze-status{border-left-color:#ffb09c}

@@ -114,7 +114,9 @@ async function run(){
   assert.deepEqual(await page.evaluate(()=>ProMaxMeetings.folder().items.map(i=>i.id)),['price-game-drag','one','two'],'Guess the Price moves inside its meeting folder');
   assert.equal(await page.evaluate(()=>JSON.stringify(ProMaxMeetings.folder().items[0])),priceBefore,'Moving the whole game preserves all round, image and slide data');
   assert.equal(await page.evaluate(()=>state===dragCue),true,'Moving the whole price game does not show it live');
-  await page.locator('.meeting-item[data-item-id="price-game-drag"] .meeting-item-drag-handle').dragTo(page.locator('.meeting-item[data-item-id="two"]'),{sourcePosition:{x:12,y:12},targetPosition:{x:60,y:85}});await settle();
+  const targetGameDrop=page.locator('.meeting-item[data-item-id="two"]');
+  const targetHeight=await targetGameDrop.evaluate(el=>el.clientHeight);
+  await page.locator('.meeting-item[data-item-id="price-game-drag"] .meeting-item-drag-handle').dragTo(targetGameDrop,{sourcePosition:{x:12,y:12},targetPosition:{x:60,y:Math.floor(.8*targetHeight)}});await settle();
   assert.deepEqual(await page.evaluate(()=>ProMaxMeetings.folder().items.map(i=>i.id)),['one','two','price-game-drag'],'The visible grip also moves the complete game downward');
   await undo();
   const grip=await page.locator('.meeting-item[data-item-id="price-game-drag"] .meeting-item-drag-handle').boundingBox(),next=await page.locator('.meeting-item[data-item-id="two"]').boundingBox();

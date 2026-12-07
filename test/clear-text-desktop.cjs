@@ -37,10 +37,9 @@ async function run(){
   await page.evaluate(()=>{ProMaxSettings.open('shortcuts');});await page.keyboard.press('Control+b');assert.equal(await page.evaluate(()=>state.black),true,'Blackout works with a settings dialog open');await page.keyboard.press('Control+b');await page.evaluate(()=>$('app-settings-dialog').close());
   await page.evaluate(()=>{window.fadeImage='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="orange"/></svg>');state={text:'Caption over a picture',image:fadeImage,black:false};paint();});
   await output.waitForFunction(()=>document.querySelector('.image-caption')?.textContent==='Caption over a picture');
-  await output.evaluate(()=>{window.sameImage=document.querySelector('img[data-cue]');document.querySelector('.image-caption').getAnimations().forEach(a=>a.finish());});
   await page.locator('#clear').click();
-  await output.waitForFunction(()=>document.querySelector('.text-outgoing')?.textContent==='Caption over a picture');
-  assert.equal(await output.evaluate(()=>document.querySelector('img[data-cue]')===sameImage),true,'Clear fades the caption and retains its picture');
+  await output.waitForFunction(()=>!document.querySelector('img[data-cue], .image-caption')&&document.querySelector('canvas[data-glass]'));
+  assert.equal(await page.evaluate(()=>!!state.image||!!state.text),false,'Clear removes the slide image and its caption');
   // Real native YouTube content is replaced by a synthetic local response.
   const clip=(await fs.readFile(path.join(__dirname,'../desktop/smoke-video.webm'))).toString('base64');
   const html='<body><ytd-app><div id="movie_player"><video autoplay muted loop src="data:video/webm;base64,'+clip+'"></video></div></ytd-app>';
@@ -51,13 +50,15 @@ async function run(){
   await page.evaluate(()=>ProMaxYouTubeLibrary.play(clearTestEntry));await page.waitForFunction(()=>state.youtube?.id===clearTestEntry.id);
   const youtubeKey=(key,shift=false)=>main(`(()=>{let prevented=false;const wc=testRequire('electron').webContents.getAllWebContents().find(w=>w.getURL().startsWith('https://www.youtube.com/watch'));wc.emit('before-input-event',{preventDefault(){prevented=true;}},{type:'keyDown',key:${JSON.stringify(key)},control:true,shift:${shift},alt:false,meta:false,isAutoRepeat:false});return prevented;})()`);
   await youtube.evaluate(()=>{window.samePlayer=document.querySelector('video');});assert.equal(await youtubeKey('C',true),true);
-  assert.equal(await page.evaluate(()=>state.youtube?.id===clearTestEntry.id),true,'Clear does not stop the active YouTube cue');
-  assert.equal(await youtube.evaluate(()=>document.querySelector('video')===samePlayer),true);
+  await page.waitForFunction(()=>!state.youtube);
+  await youtube.waitForFunction(()=>document.querySelector('video')===samePlayer&&samePlayer.paused);
+  await output.waitForFunction(()=>document.querySelector('canvas[data-glass]'));
+  assert.equal(await page.evaluate(()=>!!state.youtube),false,'Clear stops the active YouTube cue and returns to the background');
   assert.equal(await youtubeKey('b'),true);await page.waitForFunction(()=>state.black);await page.keyboard.press('Control+b');await page.waitForFunction(()=>!state.black);
   assert.equal(await youtubeKey('Enter'),true);await page.waitForFunction(()=>!nativeOutputActive);
   await page.evaluate(()=>{ProMaxFeatures.showTab('videos');});
   assert.equal(await page.evaluate(()=>!!(document.querySelector('.youtube-library').compareDocumentPosition(document.querySelector('.asset-list'))&Node.DOCUMENT_POSITION_FOLLOWING)),true,'YouTube is above the local video section');
-  assert.deepEqual(errors,[]);console.log('PASS: 450 ms text fade, fast next cue, background/image/video retention, Ctrl clear/blackout/presentation in control/output/YouTube, repeat and dialog protection, YouTube above local videos; '+(process.argv[2]||'source'));
+  assert.deepEqual(errors,[]);console.log('PASS: 450 ms text fade, fast next cue, background retention, image and YouTube removal, Ctrl clear/blackout/presentation in control/output/YouTube, repeat and dialog protection, YouTube above local videos; '+(process.argv[2]||'source'));
  }finally{clearTimeout(watchdog);await app?.close();}
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

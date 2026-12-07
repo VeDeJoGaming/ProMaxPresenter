@@ -4,7 +4,7 @@ const countdownScript=require('node:fs').readFileSync(require('node:path').join(
 const presentationKeys=require('../presentation-keys.js');
 
 function createYouTubeBrowser({getControl,getPresentation,onStatus,onKey=()=>{},extensions}){
-  let view=null,owner=null,entry=null,bounds=null,live=false,blackout=false,presentationReady=false,lastCommand=null,prepareTimer=null,poll=null,requestedState=null,epoch=0,preparingId=null;
+  let view=null,owner=null,entry=null,bounds=null,live=false,blackout=false,held=false,presentationReady=false,lastCommand=null,prepareTimer=null,poll=null,requestedState=null,epoch=0,preparingId=null;
   const allowed=value=>{try{const u=new URL(value);return u.protocol==='https:'&&['youtube.com','www.youtube.com','m.youtube.com','youtu.be','accounts.google.com','consent.youtube.com','consent.google.com'].includes(u.hostname);}catch{return false;}};
   const execute=code=>view&&!view.webContents.isDestroyed()&&view.webContents.getURL()?view.webContents.executeJavaScript(code,true).catch(()=>null):Promise.resolve(null);
   const updateCountdown=()=>execute(`(()=>{${countdownScript}\nconst player=document.querySelector('[data-promax-presentation]');if(player)ProMaxCountdownOverlay.render(document,player,${JSON.stringify({countdown:requestedState?.countdown,black:requestedState?.black})});})()`);
@@ -19,12 +19,13 @@ function createYouTubeBrowser({getControl,getPresentation,onStatus,onKey=()=>{},
   }
   async function pause(){if(view){view.webContents.setAudioMuted(true);await execute("(document.querySelector('[data-promax-presentation] video')||document.querySelector('#movie_player video'))?.pause()");}}
   async function park(){
-    live=false;blackout=false;presentationReady=false;lastCommand=null;
+    live=false;blackout=false;held=false;presentationReady=false;lastCommand=null;
     const paused=pause();
     await execute('window.__promaxRestorePlayer?.()');
     layout();await paused;
   }
   async function prepare(value){
+    if(requestedState?.frozen&&requestedState.youtube?.nativeBrowser)throw Error('Unfreeze the live YouTube video before preparing another one.');
     if(!/^[\w-]{11}$/.test(value.videoId||''))throw Error('Invalid YouTube video.');
     if(!view){
       const isolated=extensions?.session||session.fromPartition('persist:promax-youtube-browser');
@@ -49,7 +50,7 @@ function createYouTubeBrowser({getControl,getPresentation,onStatus,onKey=()=>{},
         if(!entry)return;
         const current=entry,currentView=view;
         const info=await execute(`(()=>{const v=document.querySelector('[data-promax-presentation] video')||document.querySelector('#movie_player video');if(!v)return null;let buffered=0;for(let i=0;i<v.buffered.length;i++)if(v.buffered.start(i)<=v.currentTime&&v.buffered.end(i)>=v.currentTime)buffered=v.buffered.end(i)-v.currentTime;return {position:v.currentTime,quality:v.videoHeight? v.videoHeight+'p':'Loading',buffered:Math.round(buffered),paused:v.paused,ready:v.readyState>=2};})()`);
-        if(info&&entry===current&&view===currentView)onStatus({id:current.id,type:'browser',...info,isOutput:live});
+        if(info&&entry===current&&view===currentView)onStatus({id:current.id,type:'browser',...info,isOutput:live,frozen:held||!!requestedState?.frozen});
       },1000);
     }
     if(entry?.videoId===value.videoId&&entry?.start===value.start){entry={...value};layout();return {prepared:true};}
@@ -74,9 +75,18 @@ function createYouTubeBrowser({getControl,getPresentation,onStatus,onKey=()=>{},
     layout();
   }
   async function sync(state){
+    if(requestedState?.frozen&&!state.frozen)return; // A newer held state supersedes queued live work.
     const cue=state.youtube;
     if(!cue?.nativeBrowser){if(live)await park();return;}
     if(!view||entry?.id!==cue.id)return;
+    if(state.frozen){
+      if(!requestedState?.frozen||!live||!presentationReady)return;
+      const firstHold=!held;held=true;
+      if(firstHold)await pause();
+      if(requestedState?.frozen)layout(); // Show/hide the same frame for blackout, without restoring the page.
+      return;
+    }
+    const resumeAfterHold=held;held=false;
     if(state.black){blackout=true;await pause();if(view)view.setVisible(false);return;}
     const resumeAfterBlack=blackout;blackout=false;
     clearTimeout(prepareTimer);
@@ -85,18 +95,19 @@ function createYouTubeBrowser({getControl,getPresentation,onStatus,onKey=()=>{},
       const result=await execute(presentationScript);
       if(!result?.ready){await park();throw Error('YouTube video is not ready to show. Wait for the browser preview and try again.');}
     }
-    if(requestedState?.black||!requestedState?.youtube?.nativeBrowser)return;
+    if(requestedState?.frozen||requestedState?.black||!requestedState?.youtube?.nativeBrowser)return;
     presentationReady=true;
     await updateCountdown();
-    if(requestedState?.black||!requestedState?.youtube?.nativeBrowser)return;
+    if(requestedState?.frozen||requestedState?.black||!requestedState?.youtube?.nativeBrowser)return;
     view.setVisible(true);
     view.webContents.setAudioMuted(!!cue.muted);
     if(lastCommand!==cue.command){
       lastCommand=cue.command;
       await execute(`(()=>{const v=document.querySelector('[data-promax-presentation] video')||document.querySelector('#movie_player video');if(!v)return;${cue.restart?'v.currentTime='+entry.start+';':''}${cue.paused?'v.pause();':'v.play().catch(()=>{});'}})()`);
-    }else if(resumeAfterBlack&&!cue.paused)await execute("(document.querySelector('[data-promax-presentation] video')||document.querySelector('#movie_player video'))?.play().catch(()=>{})");
+    }else if((resumeAfterBlack||resumeAfterHold)&&!cue.paused)await execute("(document.querySelector('[data-promax-presentation] video')||document.querySelector('#movie_player video'))?.play().catch(()=>{})");
   }
   async function command(action){
+    if(held||requestedState?.frozen)return;
     if(action==='pause'){await execute("(()=>{const v=document.querySelector('[data-promax-presentation] video')||document.querySelector('#movie_player video');if(v){if(v.paused)v.play().catch(()=>{});else v.pause();}})()");}
     if(action==='restart')await execute(`(()=>{const v=document.querySelector('[data-promax-presentation] video')||document.querySelector('#movie_player video');if(v){v.currentTime=${entry?.start||0};v.play().catch(()=>{});}})()`);
   }
@@ -108,10 +119,16 @@ function createYouTubeBrowser({getControl,getPresentation,onStatus,onKey=()=>{},
     // Closing its preview must not pause, mute, reload or destroy that player.
     if(live||getPresentation()&&requestedState?.youtube?.nativeBrowser&&requestedState.youtube.id===entry?.id){layout();return {closed:true,live:true};}
     if(view&&owner&&!owner.isDestroyed())owner.contentView.removeChildView(view);
-    destroy();live=false;blackout=false;presentationReady=false;lastCommand=null;
+    destroy();live=false;blackout=false;held=false;presentationReady=false;lastCommand=null;
     return {closed:true,live:false};
   }
-  function immediate(state){requestedState=state;if(view&&live&&(state.black||!state.youtube?.nativeBrowser)){view.setVisible(false);view.webContents.setAudioMuted(true);}}
+  function immediate(state){
+    requestedState=state;
+    if(view&&live&&(state.frozen||state.black||!state.youtube?.nativeBrowser)){
+      if(state.black||!state.youtube?.nativeBrowser)view.setVisible(false);
+      view.webContents.setAudioMuted(true);
+    }
+  }
   return {prepare,closePreview,setBounds,sync,park,command,destroy,immediate,invalidate:()=>{entry=null;clearTimeout(prepareTimer);},resize:()=>{layout();if(live)updateCountdown();},getView:()=>view};
 }
 module.exports={createYouTubeBrowser};

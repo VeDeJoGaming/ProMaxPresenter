@@ -1,0 +1,16 @@
+#meeting-song-order[hidden],#meeting-song-order-view[hidden]{display:none}
+#meeting-song-order,#meeting-song-order-view{width:100%;margin-top:.35rem}
+#meeting-song-sequence-dialog{width:min(48rem,calc(100vw - 2rem));max-height:calc(100vh - 2rem);overflow:auto}
+.sequence-add-controls{display:flex;gap:.45rem;align-items:end;flex-wrap:wrap;margin:.75rem 0}
+.sequence-add-controls label{display:flex;flex-direction:column;gap:.3rem;flex:1;min-width:10rem}
+.sequence-add-controls select{width:100%}
+.sequence-editor-list{overflow:auto;max-height:min(43vh,23rem);padding-inline-start:1.8rem}
+.sequence-editor-list li{padding:.35rem .25rem;min-height:2rem}
+.sequence-editor-row{display:flex;align-items:center;gap:.3rem}
+.sequence-editor-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sequence-editor-row button{padding:.4rem .55rem}
+.sequence-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.65rem}
+.sequence-card{display:flex;flex-direction:column;gap:.25rem;align-items:stretch;text-align:left;min-height:6rem;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.sequence-card span{white-space:pre-line}
+.sequence-card[aria-pressed=true]{outline:2px solid var(--pm-accent,#ff8a3d)}
+.sequence-status{color:var(--pm-muted,#ccc)}
