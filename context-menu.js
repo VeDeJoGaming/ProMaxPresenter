@@ -34,7 +34,8 @@
     if(!(target instanceof Element)||target.closest(native)||target.isContentEditable||
       document.querySelector('dialog[open]')||window.ProMaxControls?.busy)return null;
     const selection=getSelection();
-    return selection?.type==='Range'&&!selection.isCollapsed ? null : target.closest(targets);
+    return selection?.type==='Range'&&!selection.isCollapsed&&selection.containsNode(target,true)
+      ? null : target.closest(targets);
   }
   function close(restore=false){
     if(!active)return;
@@ -48,7 +49,7 @@
     const popup=document.createElement('div');
     popup.className='operator-context-menu';popup.setAttribute('role','menu');popup.setAttribute('aria-label','Item actions');
     const origin=trigger.closest('button,[tabindex]')||row;
-    active={popup,trigger:origin,row,items:[]};
+    active={popup,trigger:origin,row,anchor:row.getBoundingClientRect(),items:[]};
     for(const [text,action,danger] of entries){
       const item=document.createElement('button');item.type='button';item.tabIndex=-1;item.setAttribute('role','menuitem');
       item.textContent=text;if(danger)item.classList.add('operator-context-danger');
@@ -95,7 +96,14 @@
   },true);
   document.addEventListener('pointerdown',event=>{if(active&&!active.popup.contains(event.target))close();},true);
   document.addEventListener('focusin',event=>{if(active&&!active.popup.contains(event.target))close();});
-  document.addEventListener('scroll',event=>{if(active&&!active.popup.contains(event.target))close(true);},true);
+  document.addEventListener('scroll',event=>{
+    if(!active||active.popup.contains(event.target))return;
+    if(!active.row.isConnected)return close();
+    // A browser can deliver the final scroll event after the contextmenu
+    // event. Don't close a menu that was already anchored at that position.
+    const current=active.row.getBoundingClientRect(),before=active.anchor;
+    if(Math.abs(current.left-before.left)>.5||Math.abs(current.top-before.top)>.5)close(true);
+  },true);
   window.addEventListener('resize',()=>close(true));
   window.addEventListener('blur',()=>close());
 })();
