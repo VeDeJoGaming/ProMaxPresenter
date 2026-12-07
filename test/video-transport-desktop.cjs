@@ -19,6 +19,9 @@ async function run(){
     });
     assert.deepEqual(await page.evaluate(()=>({blackout:state.black,video:!!state.video})),{blackout:true,video:false});
     await page.evaluate(()=>ProMaxFeatures.playVideo(ProMaxFeatures.getVideos()[0]));
+    assert.deepEqual(await page.evaluate(()=>({blackout:state.black,video:!!state.video,visible:!!document.querySelector('#preview video')})),{blackout:true,video:true,visible:false},'A new video queues behind Blackout and cannot reveal itself');
+    await page.evaluate(()=>toggleBlackout());
+    assert.equal(await page.evaluate(()=>state.black),false,'Restore deliberately releases Blackout before exercising transport');
     const reads=await page.evaluate(async()=>{
       const original=storedAsset,assets=ProMaxFeatures.getVideos(),asset={...assets[0],id:'uncached-synthetic-video'};
       const blob=await original('get',null,'video:'+assets[0].id);
