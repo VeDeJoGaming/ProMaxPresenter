@@ -254,11 +254,16 @@
     // A list's padding and the spaces between tiles are also valid targets.
     const list=node.closest('#meeting-items,#slides,.prepared-slides,.document-grid,#library,#meeting-folders,.asset-list,.youtube-library');
     if(list){
-      let nearest=null,distance=Infinity;
+      let nearest=null,lastGrid=null,distance=Infinity;
       for(const child of list.children){const target=descriptor(child);if(!target||!canDrop(drag,target)||!child.getClientRects().length||child.hidden)continue;
         const r=child.getBoundingClientRect(),dx=Math.max(r.left-point.clientX,0,point.clientX-r.right),dy=Math.max(r.top-point.clientY,0,point.clientY-r.bottom),d=dx*dx+dy*dy;
+        if(gridCard(child))lastGrid={value:target,node:child,rect:r,after:true};
         if(d<distance){distance=d;nearest={value:target,node:child,after:insertionAfter(child,point)};}
       }
+      // The empty columns to the right of a partial final row belong after
+      // the last card, even if the card above is geometrically closer.
+      if(lastGrid&&(point.clientY>=lastGrid.rect.bottom||
+        (point.clientY>=lastGrid.rect.top&&point.clientX>=lastGrid.rect.right)))return lastGrid;
       if(nearest)return nearest;
       if(list.id==='meeting-items'&&folderItem(drag))return {value:{type:'folder',folderId:meetingSelected},node:list,after:true};
     }

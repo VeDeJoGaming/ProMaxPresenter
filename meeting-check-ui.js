@@ -41,7 +41,7 @@
       const update=()=>{if(signal.aborted||token!==epoch||!dialog.open)return;value=ProMaxMeetingChecks.assess(snapshot,data,evidence);draw(value);};
       await Promise.all([
         (async()=>{if(!videoIds.length)return;let files;try{files=await storedVideos(videoIds,signal);}catch{for(const id of videoIds)evidence.videos.set(id,{status:'unverified',message:'Saved video storage could not be read.'});update();return;}let next=0;await Promise.all(Array.from({length:Math.min(2,videoIds.length)},async()=>{while(next<videoIds.length&&!signal.aborted){const id=videoIds[next++];evidence.videos.set(id,await probe(files.get(id),signal));update();}}));})(),
-        (async()=>{for(let i=0;i<urls.length&&!signal.aborted;i+=128){const batch=urls.slice(i,i+128);let result;try{result=await window.promaxDesktop?.checkPresentationFiles(batch);}catch{}for(const url of batch)evidence.files.set(url,result?.files?.find(f=>f.url===url)||{url,status:'unverified'});update();}})()
+        (async()=>{for(let i=0;i<urls.length&&!signal.aborted;i+=128){const batch=urls.slice(i,i+128),native=batch.filter(url=>!url.startsWith('data:image/png;base64,'));let result;try{if(native.length)result=await window.promaxDesktop?.checkPresentationFiles(native);}catch{}for(const url of batch)evidence.files.set(url,result?.files?.find(f=>f.url===url)||{url,status:url.startsWith('data:image/png;base64,')?'available':'unverified'});update();}})()
       ]);
       if(signal.aborted||token!==epoch)return;
       if(stamp!==fingerprint(currentFolder(),catalog())){el('meeting-check-message').textContent='Content changed during the check. Check again for current results.';return;}

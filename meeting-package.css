@@ -1,0 +1,7 @@
+#meeting-package{width:min(38rem,calc(100vw - 2rem));max-height:calc(100vh - 2rem);overflow:auto}
+#meeting-package p{margin-block:.6rem}
+#meeting-package .meeting-package-issues{max-height:13rem;overflow:auto;padding-inline-start:1.4rem}
+#meeting-package .meeting-package-issues li{margin-block:.25rem}
+#meeting-package [role=status]{min-height:1.5em}
+#meeting-package-import{width:100%;margin-top:.3rem}
+#meeting-package-export{width:100%;margin-top:.4rem}

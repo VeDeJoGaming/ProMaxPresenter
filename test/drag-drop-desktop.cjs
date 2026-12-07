@@ -7,7 +7,7 @@ let child,browser,inspector;
 const watchdog=setTimeout(()=>{child?.kill();console.error('Drag/drop timed out');process.exit(1);},90000);watchdog.unref();
 async function launch(profile){
   if(browserMode){
-    browser=await chromium.launchPersistentContext(profile,{headless:true,viewport:{width:1440,height:940},...(process.env.PROMAX_BROWSER_PATH?{executablePath:process.env.PROMAX_BROWSER_PATH}:{})});
+    browser=await chromium.launchPersistentContext(profile,{headless:true,viewport:{width:1024,height:768},...(process.env.PROMAX_BROWSER_PATH?{executablePath:process.env.PROMAX_BROWSER_PATH}:{})});
     const page=browser.pages()[0];await page.goto('http://127.0.0.1:'+previewServer.address().port);await page.evaluate(()=>ProMaxControls.ready);return page;
   }
   const env={...process.env,PROMAX_TEST_DATA:profile};delete env.ELECTRON_RUN_AS_NODE;
@@ -93,6 +93,12 @@ async function run(){
   await drag('.slide-card[data-slide-id="a3"]','.slide-card[data-slide-id="a3"]',{after:true});
   assert.deepEqual(await page.evaluate(()=>current().slides.map(s=>s.id)),['a2','a3','a1'],'Self-drop must not move to the next tile');
   await undo();assert.deepEqual(await page.evaluate(()=>current().slides.map(s=>s.id)),['a1','a2','a3'],'Self-drop creates no undo entry');
+  if(browserMode){
+   const partialRow=await page.locator('.slide-card').evaluateAll(rows=>{
+    const [a,b,c]=rows.map(row=>row.getBoundingClientRect());return b.top===a.top&&c.top>b.top&&c.right<b.right;
+   });
+   assert.equal(partialRow,true,'Regression fixture has a partially filled final row');
+  }
   await drag('.slide-card[data-slide-id="a1"]','#slides',{gap:true});
   assert.deepEqual(await page.evaluate(()=>current().slides.map(s=>s.id)),['a2','a3','a1']);await undo();
   await drag('.meeting-folder[data-folder-id="empty"]','.meeting-folder[data-folder-id="first"]');

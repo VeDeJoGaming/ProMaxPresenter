@@ -76,3 +76,21 @@ test('failed automatic publication does not block incoming songs and is reported
   assert.ok(calls.some(([route,method])=>route==='/api/v1/songs'&&method==='GET'));
   assert.equal(s.saved().publications[sharedSong.id].revision,1,'Rejected upload remains pending');
 });
+test('songs from an offline meeting package are not published without explicit consent',async()=>{
+  let puts=0;
+  const s=setup(async(url,options)=>{
+    if(options.method==='PUT'){puts++;return Response.json({publication:{id:'remote-song',revision:puts}});}
+    if(options.method==='DELETE')return Response.json({ok:true});
+    return url.pathname==='/api/v1/me'?Response.json({self:{mode:'share'}}):Response.json({songs:[],nextAfter:null});
+  },'share');
+  const imported={...sharedSong,portableLocal:true};
+  await s.controller.init();
+  assert.equal((await s.controller.sync([imported])).published,0);
+  assert.equal(puts,0);
+  assert.equal((await s.controller.publish([imported])).count,1);
+  assert.equal((await s.controller.sync([{...imported,lyrics:'Consented update'}])).published,1);
+  await s.controller.unpublish(imported.id);
+  await s.controller.init();
+  assert.equal((await s.controller.sync([imported])).published,0);
+  assert.equal(puts,2);
+});

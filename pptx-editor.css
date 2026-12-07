@@ -11,3 +11,11 @@
 .pptx-picture-grip[data-corner=sw]{left:0;top:100%;cursor:nesw-resize}
 .pptx-picture-grip[data-corner=se]{left:100%;top:100%;cursor:nwse-resize}
 .pptx-editor[aria-busy=true] .pptx-picture-grip{pointer-events:none}
+
+/* A temporary placement crop is editor-only; PowerPoint renders the exact slide on save. */
+.pptx-picture-preview{position:absolute;overflow:hidden;pointer-events:none;outline:1px dashed var(--pm-accent);opacity:.88}
+.pptx-picture-preview[hidden]{display:none}
+.pptx-picture-preview>img{position:absolute;max-width:none;pointer-events:none}
+.pptx-canvas::before,.pptx-canvas::after{content:"";position:absolute;z-index:2;pointer-events:none;background:var(--pm-accent)}
+.pptx-canvas::before{left:var(--pptx-guide-x,-9999px);top:0;bottom:0;width:1px}
+.pptx-canvas::after{top:var(--pptx-guide-y,-9999px);left:0;right:0;height:1px}

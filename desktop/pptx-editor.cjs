@@ -1,7 +1,7 @@
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
 const {fileURLToPath,pathToFileURL}=require('node:url');
 const run=require('node:util').promisify(require('node:child_process').execFile);
-const actions=new Set(['inspect','update','addText','addShape','addImage','deleteObject','duplicateSlide','addSlide','deleteSlide']);
+const actions=new Set(['inspect','update','updatePictures','addText','addShape','addImage','deleteObject','duplicateSlide','addSlide','deleteSlide']);
 async function sourceFile(userData,url){
   if(typeof url!=='string'||!url.startsWith('file:'))throw Error('Reimport this presentation to enable editing.');
   const root=path.join(userData,'presentations'),file=fileURLToPath(url),relative=path.relative(root,file);
@@ -12,8 +12,17 @@ async function sourceFile(userData,url){
 }
 function validate(request){
   if(!request||!actions.has(request.action))throw Error('Invalid edit.');
-  if(request.action!=='inspect'&&(!Number.isInteger(request.slide)||request.slide<1||request.slide>10000))throw Error('Invalid slide.');
+  if(!['inspect','updatePictures'].includes(request.action)&&(!Number.isInteger(request.slide)||request.slide<1||request.slide>10000))throw Error('Invalid slide.');
   if(['update','deleteObject'].includes(request.action)&&(!Number.isInteger(request.shape)||request.shape<1))throw Error('Invalid object.');
+  if(request.action==='updatePictures'){
+    if(!Array.isArray(request.edits)||!request.edits.length||request.edits.length>500)throw Error('Invalid picture edits.');
+    for(const edit of request.edits){
+      const values=edit?.values;
+      if(!values||typeof values!=='object'||Array.isArray(values)||!Object.keys(values).length||
+        Object.keys(values).some(key=>!['left','top','width','height'].includes(key)))throw Error('Invalid picture position.');
+      validate({action:'update',slide:edit.slide,shape:edit.shape,values});
+    }
+  }
   if(request.action==='update'){
     const values=request.values;if(!values||typeof values!=='object')throw Error('Invalid object properties.');
     for(const [key,value] of Object.entries(values)){

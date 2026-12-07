@@ -118,8 +118,11 @@
     const next=entries.slice(),i=next.findIndex(e=>e.id===sourceId),j=next.findIndex(e=>e.id===targetId);if(i<0||j<0||i===j)return;
     const [entry]=next.splice(i,1);next.splice(j+(after?1:0)-(i<j?1:0),0,entry);await persist(next);
   });}
+  const withPortableEntries=task=>entryOperation(()=>task({
+    entries,apply:values=>{entries=values;}
+  }));
   const history={take:()=>structuredClone(entries),apply:value=>entryOperation(()=>persist(structuredClone(value)))};
-  window.ProMaxYouTubeLibrary={render,add,play,prepare,closePreview,attach,ready,history,remove,reorder,list:()=>entries,prepared:()=>prepared?.localAssetId||nativeBrowser?null:prepared,
+  window.ProMaxYouTubeLibrary={render,add,play,prepare,closePreview,attach,ready,history,withPortableEntries,remove,reorder,list:()=>entries,prepared:()=>prepared?.localAssetId||nativeBrowser?null:prepared,
     clearFocus:()=>{onlyEntry=null;},focused:()=>entries.find(e=>e.id===onlyEntry),
     open:entry=>{ProMaxFeatures.showTab('videos');onlyEntry=entry.id;refresh();}};
 })();

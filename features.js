@@ -271,7 +271,8 @@
     if(!documents.length)view.append(element('p','Imported presentations will appear here and remain available after restarting.','empty'));
     for(const doc of documents.filter(d=>!focusedAsset||d.id===focusedAsset)){const section=element('section',null,'document-deck');section.dataset.documentId=doc.id;const top=element('div',null,'feature-actions');
       top.append(element('h3',`${doc.title} · ${doc.slides.length} slides`));
-      top.append(button('Edit PowerPoint',()=>window.ProMaxPptxEditor.open(doc)));
+      if (!doc.portablePreview) top.append(button('Edit PowerPoint',()=>window.ProMaxPptxEditor.open(doc)));
+      else top.append(element('small','Møtepakke · ferdige lysbilder, ikke en redigerbar PPTX.'));
       if(!focused)top.append(button('＋ Meeting',()=>window.ProMaxMeetings?.add({type:'document',assetId:doc.id,title:doc.title})),button('Remove from library',async()=>{
         try{await removeDocument(doc.id);}catch{notify('Could not remove the presentation.');}
       }));section.append(top);const grid=element('div',null,'document-grid');
@@ -320,6 +321,9 @@
   window.ProMaxFeatures={renderBibleSettings,videoUrls,handleKey,importBible,addVideos,playVideo,showDeck,navigate,showTab,saveDocument,openMeetingMedia,externalCue,seekVideo,videoSnapshot,
     openBibleReference:verse=>{if(!bible?.verses.includes(verse))return false;bibleQuery=ProMaxBible.formatReference([verse]);showTab('bible',{bibleVerse:verse});return true;},
     receiveBible:async value=>{const parsed=ProMaxBible.parse(JSON.stringify(value),'shared-bible.json');await persist('bible',parsed);bible=parsed;chosen.clear();if(tab==='bible')renderBible();document.dispatchEvent(new Event('promax:bible-changed'));window.ProMaxControls?.changed();return parsed;},
+    withPortableMedia:task=>mediaOperation(()=>task({
+      videos:assets,documents,apply:(videos,decks)=>{assets=videos;documents=decks;}
+    })),
     getBible:()=>bible,getVideos:()=>assets,getDocuments:()=>documents,focusedAsset:()=>focusedAsset,history,removeVideo,removeDocument,persistDocuments,reorderAsset,captureDeck,syncDeck,
     passageForDrag:index=>{const v=bibleResults[index];if(!v)return null;const verses=chosen.has(v)?ProMaxBible.ordered([...chosen]):[v];return {type:'bible',title:ProMaxBible.formatReference(verses),slides:buildPassage(verses)};}};
   showTab('songs');

@@ -57,12 +57,14 @@ async function main(){
     await page.waitForFunction(left=>Number(document.querySelector('#pptx-left').value)>left+1,pictureStart.left,{timeout:90000});
     const moved=await geometry();
     assert.ok(moved.top>pictureStart.top);assert.equal(moved.width,pictureStart.width);
+    await page.waitForFunction(()=>document.querySelector('#pptx-status').textContent.startsWith('Saved to'),{},{timeout:90000});
     const grip=await frame.locator('[data-corner=nw]').boundingBox();
     await page.mouse.move(grip.x+grip.width/2,grip.y+grip.height/2);await page.mouse.down();
     await page.mouse.move(grip.x+grip.width/2+36,grip.y+grip.height/2+18,{steps:5});
     await page.mouse.up();
     await page.waitForFunction(width=>Number(document.querySelector('#pptx-width').value)<width-1,moved.width,{timeout:90000});
     const resized=await geometry();
+    await page.waitForFunction(()=>document.querySelector('#pptx-status').textContent.startsWith('Saved to'),{},{timeout:90000});
     assert.ok(Math.abs(resized.width/resized.height-moved.width/moved.height)<.005);
     assert.ok(Math.abs(resized.left+resized.width-moved.left-moved.width)<.2);
     assert.ok(Math.abs(resized.top+resized.height-moved.top-moved.height)<.2);

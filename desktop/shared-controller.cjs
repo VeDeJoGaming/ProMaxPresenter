@@ -34,7 +34,7 @@ function createSharedController({origin,vault,fetchImpl=fetch,clipboard}) {
   async function publish(s,explicit,expectedGeneration) {
     ensure('share');if(s.shared||require('../song-search.js').isPlaceholder(s)) return false;
     const p=payload(s), previous=access.publications[p.id];
-    if(!explicit&&(access.excludedSongs?.[p.id]||previous?.hash===fingerprint(p.song)))return false;
+    if(!explicit&&((s.portableLocal&&!previous)||access.excludedSongs?.[p.id]||previous?.hash===fingerprint(p.song)))return false;
     if(expectedGeneration!==generation)return false;
     const result=await api('/songs/'+p.id,'PUT',{song:p.song,revision:previous?.revision||0,restore:!!explicit});
     if(expectedGeneration!==generation)return false;
